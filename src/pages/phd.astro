@@ -31,6 +31,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         <button role="tab" data-tab="journal" aria-selected="true">日誌</button>
         <button role="tab" data-tab="strategy" aria-selected="false">策略</button>
         <button role="tab" data-tab="map" aria-selected="false">知識地圖</button>
+        <button role="tab" data-tab="library" aria-selected="false">資料</button>
         <button id="lock" type="button" class="lock">上鎖</button>
       </nav>
 
@@ -40,6 +41,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       </div>
       <article id="tab-strategy" class="doc" role="tabpanel" hidden></article>
       <article id="tab-map" class="doc" role="tabpanel" hidden></article>
+      <article id="tab-library" class="doc lib" role="tabpanel" hidden></article>
     </div>
   </section>
 </BaseLayout>
@@ -109,13 +111,16 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       );
       $("tab-strategy").innerHTML = data.strategy;
       $("tab-map").innerHTML = data.map;
+      $("tab-library").innerHTML = (data.library || []).length
+        ? data.library.map((d) => "<details><summary>" + esc(d.title) + "</summary>" + d.html + "</details>").join("")
+        : "<p>（還沒有內容）</p>";
       $("gate").hidden = true;
       $("vault").hidden = false;
     }
 
     function selectTab(name) {
       document.querySelectorAll('#phd [role="tab"]').forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
-      ["journal", "strategy", "map"].forEach((t) => ($("tab-" + t).hidden = t !== name));
+      ["journal", "strategy", "map", "library"].forEach((t) => ($("tab-" + t).hidden = t !== name));
       if (name === "journal") showList();
     }
 
@@ -214,6 +219,11 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   #phd .doc th { text-align: left; font-weight: 500; color: var(--color-accent); border-bottom: 1px solid #d4d4d4; padding: 0.5rem 0.9rem 0.5rem 0; white-space: nowrap; }
   #phd .doc td { border-bottom: 1px solid #f0f0f0; padding: 0.6rem 0.9rem 0.6rem 0; vertical-align: top; min-width: 6rem; }
 
+  #phd .lib details { border-bottom: 1px solid #e5e5e5; padding: 0.9rem 0; }
+  #phd .lib summary { cursor: pointer; font-size: 1.12rem; font-weight: 500; color: #171717; line-height: 1.6; }
+  #phd .lib summary:hover { color: var(--color-accent); }
+  #phd .lib details[open] > summary { color: var(--color-accent); margin-bottom: 0.6rem; }
+  #phd .lib a { color: var(--color-accent); text-decoration: underline; text-underline-offset: 3px; word-break: break-all; }
   #phd .kmap { margin-top: 1rem; }
   #phd .kroot { border: 1px solid var(--color-accent); background: var(--color-accent-soft); border-radius: 12px; padding: 1.1rem 1.3rem; text-align: center; }
   #phd .kroot em { display: block; font-style: normal; font-size: 0.72rem; letter-spacing: 0.2em; color: var(--color-accent); }
