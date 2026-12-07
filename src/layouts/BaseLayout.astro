@@ -8,6 +8,8 @@ interface Props {
   type?: "website" | "article";
   publishedDate?: string | null;
   tags?: string[];
+  /** 上鎖或私人頁面：不讓搜尋引擎收錄 */
+  noindex?: boolean;
 }
 
 const {
@@ -17,6 +19,7 @@ const {
   type = "website",
   publishedDate,
   tags = [],
+  noindex = false,
 } = Astro.props;
 
 const siteName = "Amos｜樂創媒體";
@@ -109,7 +112,7 @@ const jsonLd = { "@context": "https://schema.org", "@graph": graph };
     <meta name="description" content={desc} />
     <meta name="keywords" content={keywords} />
     <meta name="author" content="蔡尚勲 Amos Tsai" />
-    <meta name="robots" content="index, follow, max-image-preview:large" />
+    <meta name="robots" content={noindex ? "noindex, nofollow, noarchive" : "index, follow, max-image-preview:large"} />
     {googleSiteVerification && (
       <meta name="google-site-verification" content={googleSiteVerification} />
     )}

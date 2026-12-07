@@ -1,0 +1,234 @@
+---
+import BaseLayout from "../layouts/BaseLayout.astro";
+// 這一頁的內容不在程式庫裡。public/phd/vault.json 是加密過的密文，
+// 輸入密碼後在瀏覽器裡解開。沒有密碼，這個檔案只是一串亂碼。
+---
+
+<BaseLayout title="研究日誌" description="上鎖的頁面。" noindex>
+  <section class="mx-auto max-w-3xl px-6 pt-24 pb-24" id="phd">
+    <h1 class="text-3xl sm:text-4xl font-medium leading-tight tracking-tight">
+      研究日誌
+    </h1>
+
+    <div id="gate">
+      <p class="mt-6 text-neutral-500">這一頁上了鎖。</p>
+      <form id="gate-form" class="gate" autocomplete="off">
+        <label for="pw">密碼</label>
+        <div class="row">
+          <input id="pw" type="password" inputmode="text" autocapitalize="characters" spellcheck="false" />
+          <button type="submit">打開</button>
+        </div>
+        <p id="gate-msg" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+
+    <div id="vault" hidden>
+      <p class="mt-6 text-neutral-500">
+        一邊準備博士班，一邊記下想法與來源。<span id="updated"></span>
+      </p>
+
+      <nav class="tabs" role="tablist">
+        <button role="tab" data-tab="journal" aria-selected="true">日誌</button>
+        <button role="tab" data-tab="strategy" aria-selected="false">策略</button>
+        <button role="tab" data-tab="map" aria-selected="false">知識地圖</button>
+        <button id="lock" type="button" class="lock">上鎖</button>
+      </nav>
+
+      <div id="tab-journal" role="tabpanel">
+        <ul id="entries" class="mt-12 space-y-10"></ul>
+        <article id="entry" class="doc" hidden></article>
+      </div>
+      <article id="tab-strategy" class="doc" role="tabpanel" hidden></article>
+      <article id="tab-map" class="doc" role="tabpanel" hidden></article>
+    </div>
+  </section>
+</BaseLayout>
+
+<script is:inline>
+  (() => {
+    const $ = (id) => document.getElementById(id);
+    const KEY = "phd-pass";
+    const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+    let data = null;
+
+    async function unlock(pass) {
+      const res = await fetch("/phd/vault.json", { cache: "no-store" });
+      if (!res.ok) throw new Error("load");
+      const v = await res.json();
+      const material = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]);
+      const key = await crypto.subtle.deriveKey(
+        { name: "PBKDF2", salt: b64(v.salt), iterations: v.iter, hash: "SHA-256" },
+        material,
+        { name: "AES-GCM", length: 256 },
+        false,
+        ["decrypt"],
+      );
+      const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b64(v.iv) }, key, b64(v.ct));
+      return JSON.parse(new TextDecoder().decode(plain));
+    }
+
+    function esc(s) {
+      return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    }
+
+    function showList() {
+      $("entry").hidden = true;
+      $("entries").hidden = false;
+    }
+
+    function showEntry(i) {
+      const e = data.entries[i];
+      $("entry").innerHTML =
+        '<p class="back"><a href="#" id="back">← 回日誌清單</a></p>' +
+        "<h2>" + esc(e.title) + "</h2>" +
+        '<p class="meta">' + esc(e.date) + (e.tags.length ? " ｜ " + esc(e.tags.join("、")) : "") + "</p>" +
+        e.html;
+      $("entries").hidden = true;
+      $("entry").hidden = false;
+      $("back").addEventListener("click", (ev) => { ev.preventDefault(); showList(); window.scrollTo(0, 0); });
+      window.scrollTo(0, 0);
+    }
+
+    function render() {
+      const d = new Date(data.updated);
+      $("updated").textContent = "最後更新 " + d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate() + "。";
+      $("entries").innerHTML = data.entries
+        .map((e, i) => {
+          const text = e.html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+          return (
+            '<li class="border-b border-neutral-100 pb-10"><a href="#" data-i="' + i + '" class="item">' +
+            '<span class="day"><b>' + esc(e.date.slice(8)) + "</b>" + esc(e.date.slice(0, 7).replace("-", "/")) + "</span>" +
+            "<div><h2>" + esc(e.title) + "</h2>" +
+            '<span class="tags">' + esc(e.tags.join(" ｜ ")) + "</span>" +
+            "<p>" + esc(text.slice(0, 90)) + "…</p></div></a></li>"
+          );
+        })
+        .join("");
+      $("entries").querySelectorAll("a.item").forEach((a) =>
+        a.addEventListener("click", (ev) => { ev.preventDefault(); showEntry(+a.dataset.i); }),
+      );
+      $("tab-strategy").innerHTML = data.strategy;
+      $("tab-map").innerHTML = data.map;
+      $("gate").hidden = true;
+      $("vault").hidden = false;
+    }
+
+    function selectTab(name) {
+      document.querySelectorAll('#phd [role="tab"]').forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
+      ["journal", "strategy", "map"].forEach((t) => ($("tab-" + t).hidden = t !== name));
+      if (name === "journal") showList();
+    }
+
+    document.querySelectorAll('#phd [role="tab"]').forEach((b) => b.addEventListener("click", () => selectTab(b.dataset.tab)));
+
+    $("lock").addEventListener("click", () => {
+      sessionStorage.removeItem(KEY);
+      location.reload();
+    });
+
+    async function attempt(pass, quiet) {
+      const msg = $("gate-msg");
+      if (!window.crypto || !crypto.subtle) {
+        msg.textContent = "這個瀏覽器不支援解鎖，請改用 Safari 或 Chrome，並確認網址是 https。";
+        return;
+      }
+      if (!quiet) msg.textContent = "解鎖中…";
+      try {
+        data = await unlock(pass);
+        sessionStorage.setItem(KEY, pass);
+        msg.textContent = "";
+        render();
+      } catch (err) {
+        sessionStorage.removeItem(KEY);
+        if (!quiet) msg.textContent = err && err.message === "load" ? "內容載入失敗，請重新整理再試一次。" : "密碼不對，再試一次。";
+      }
+    }
+
+    $("gate-form").addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const pass = $("pw").value.trim().toUpperCase();
+      if (pass) attempt(pass, false);
+    });
+
+    // 同一個分頁裡重新整理不必再輸入；關掉分頁就忘記
+    const saved = sessionStorage.getItem(KEY);
+    if (saved) attempt(saved, true);
+  })();
+</script>
+
+<style is:global>
+  #phd .gate { margin-top: 2.5rem; max-width: 24rem; }
+  #phd .gate label { display: block; font-size: 0.8rem; letter-spacing: 0.18em; color: var(--color-accent); }
+  #phd .gate .row { display: flex; gap: 0.6rem; margin-top: 0.6rem; }
+  #phd .gate input {
+    flex: 1; min-width: 0; padding: 0.7rem 0.9rem; font-size: 1.05rem;
+    border: 1px solid #d4d4d4; border-radius: 8px; background: #fff;
+  }
+  #phd .gate input:focus { outline: 2px solid var(--color-accent); outline-offset: 1px; }
+  #phd .gate button {
+    padding: 0.7rem 1.2rem; font-size: 1rem; border-radius: 8px; border: 0;
+    background: var(--color-accent); color: #fff; cursor: pointer;
+  }
+  #phd .gate button:hover { background: var(--color-accent-hover); }
+  #phd #gate-msg { margin-top: 0.8rem; min-height: 1.5rem; font-size: 0.95rem; color: #737373; }
+
+  #phd .tabs { display: flex; gap: 1.6rem; margin-top: 2.5rem; border-bottom: 1px solid #e5e5e5; align-items: baseline; }
+  #phd .tabs button {
+    padding: 0.7rem 0; font-size: 1.05rem; background: none; border: 0; cursor: pointer;
+    color: #737373; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  }
+  #phd .tabs button[aria-selected="true"] { color: var(--color-accent); border-bottom-color: var(--color-accent); font-weight: 500; }
+  #phd .tabs .lock { margin-left: auto; font-size: 0.85rem; color: #a3a3a3; }
+  #phd .tabs .lock:hover { color: var(--color-accent); }
+
+  #phd a.item { display: flex; gap: 1.25rem; text-decoration: none; }
+  #phd a.item:hover h2 { opacity: 0.7; }
+  #phd a.item .day {
+    flex: none; width: 5rem; height: 5rem; border: 1px solid #e5e5e5; border-radius: 8px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 0.75rem; color: #a3a3a3; line-height: 1.3;
+  }
+  #phd a.item .day b { font-family: var(--font-serif); font-size: 1.7rem; font-weight: 500; color: var(--color-accent); }
+  #phd a.item h2 { font-size: 1.15rem; font-weight: 500; }
+  #phd a.item .tags { font-size: 0.75rem; color: #a3a3a3; }
+  #phd a.item p { margin-top: 0.5rem; font-size: 0.9rem; line-height: 1.8; color: #737373; }
+
+  #phd .doc { margin-top: 2.5rem; font-size: 1.05rem; line-height: 1.95; color: #262626; }
+  #phd .doc .back { font-size: 0.9rem; }
+  #phd .doc .meta { font-size: 0.8rem; color: #a3a3a3; margin-top: 0.3rem; }
+  #phd .doc h2 { font-size: 1.45rem; font-weight: 500; margin-top: 2.8rem; letter-spacing: -0.01em; }
+  #phd .doc > h2:first-child, #phd .doc .back + h2 { margin-top: 1.2rem; }
+  #phd .doc h3 { font-size: 1.1rem; font-weight: 500; margin-top: 2rem; }
+  #phd .doc p { margin-top: 1.1rem; }
+  #phd .doc ul, #phd .doc ol { margin-top: 1rem; padding-left: 1.4rem; }
+  #phd .doc ul { list-style: disc; }
+  #phd .doc ol { list-style: decimal; }
+  #phd .doc li { margin-top: 0.45rem; }
+  #phd .doc strong { font-weight: 600; }
+  #phd .doc blockquote {
+    margin-top: 1.6rem; padding: 0.2rem 0 0.2rem 1.2rem; border-left: 3px solid var(--color-accent);
+    font-family: var(--font-serif); font-size: 1.15rem; color: #171717;
+  }
+  #phd .doc blockquote p { margin-top: 0.4rem; }
+  #phd .doc table { width: 100%; margin-top: 1.4rem; border-collapse: collapse; font-size: 0.92rem; line-height: 1.7; display: block; overflow-x: auto; }
+  #phd .doc th { text-align: left; font-weight: 500; color: var(--color-accent); border-bottom: 1px solid #d4d4d4; padding: 0.5rem 0.9rem 0.5rem 0; white-space: nowrap; }
+  #phd .doc td { border-bottom: 1px solid #f0f0f0; padding: 0.6rem 0.9rem 0.6rem 0; vertical-align: top; min-width: 6rem; }
+
+  #phd .kmap { margin-top: 1rem; }
+  #phd .kroot { border: 1px solid var(--color-accent); background: var(--color-accent-soft); border-radius: 12px; padding: 1.1rem 1.3rem; text-align: center; }
+  #phd .kroot em { display: block; font-style: normal; font-size: 0.72rem; letter-spacing: 0.2em; color: var(--color-accent); }
+  #phd .kroot strong { display: block; margin-top: 0.3rem; font-family: var(--font-serif); font-size: 1.2rem; font-weight: 500; line-height: 1.6; }
+  #phd .kcols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.9rem; margin-top: 0.9rem; }
+  @media (max-width: 640px) { #phd .kcols { grid-template-columns: 1fr; } }
+  #phd .kcol { border: 1px solid #e5e5e5; border-radius: 12px; padding: 1rem 1.1rem 1.2rem; }
+  #phd .kcol h3 { margin-top: 0; font-size: 1rem; color: var(--color-accent); }
+  #phd .kcol .kq { margin-top: 0.5rem; font-size: 0.88rem; line-height: 1.7; color: #525252; min-height: 4.5em; }
+  #phd .kcol ul { list-style: none; padding-left: 0; margin-top: 0.8rem; border-top: 1px solid #f0f0f0; }
+  #phd .kcol li { margin-top: 0; padding: 0.5rem 0; border-bottom: 1px solid #f0f0f0; font-size: 0.92rem; display: flex; align-items: center; gap: 0.55rem; }
+  #phd .kmap b { flex: none; display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 50%; border: 1.5px solid var(--color-accent); }
+  #phd .kmap b.s3 { background: var(--color-accent); }
+  #phd .kmap b.s2 { background: linear-gradient(90deg, var(--color-accent) 50%, transparent 50%); }
+  #phd .kmap b.s1 { background: var(--color-accent-soft); }
+  #phd .kmap b.s0 { border-style: dashed; border-color: #a3a3a3; }
+  #phd .klegend { font-size: 0.8rem; color: #737373; display: flex; flex-wrap: wrap; gap: 0.3rem 0.4rem; align-items: center; }
+</style>

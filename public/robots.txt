@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /phd
 
 Sitemap: https://amos.today/sitemap-index.xml
