@@ -18,6 +18,10 @@ import type {
 let root: HTMLElement;
 let state: MoneyState | null = null;
 let rev = 0;
+/** The rev that the server last accepted. rev !== savedRev means there are unsaved edits. */
+let savedRev = 0;
+/** When true, syncBoundInputs also overwrites the field that has focus. */
+let forceSync = false;
 let timer: number | undefined;
 let queue: Promise<void> = Promise.resolve();
 let expenseBusy = false;
@@ -122,8 +126,19 @@ async function putState(): Promise<void> {
   }
   if (response.status === 409) {
     // Another device saved first. Load its version instead of overwriting it.
-    await refresh();
-    toast("另一台裝置剛改過，已載入最新內容。剛才那筆修改沒有存，請再改一次。");
+    const hadEdits = rev !== savedRev;
+    const loaded = await refresh(true);
+    if (!loaded) {
+      toast("另一台裝置剛改過，但最新內容載入失敗。請重新整理頁面再繼續。");
+      setStatus("需要重新整理");
+      return;
+    }
+    savedRev = rev;
+    toast(
+      hadEdits
+        ? "另一台裝置剛改過，已載入最新內容。剛才那筆修改沒有存，請再改一次。"
+        : "另一台裝置剛改過，已載入最新內容。",
+    );
     return;
   }
   const data = (await response.json().catch(() => null)) as { error?: string; field?: string; updatedAt?: string } | null;
@@ -135,37 +150,52 @@ async function putState(): Promise<void> {
   }
   // Always track the saved version, even if the user typed again meanwhile.
   if (state && data && typeof data.updatedAt === "string") state.updatedAt = data.updatedAt;
+  savedRev = Math.max(savedRev, sent);
   if (state && data && typeof data.updatedAt === "string" && sent === rev) {
     text("#updated", `更新於 ${formatTaipeiStamp(data.updatedAt)}（台北）`);
   }
   setStatus("已儲存");
 }
 
-async function refresh(): Promise<void> {
+/** Loads the server's version. `force` also overwrites the field being typed in. Returns false on failure. */
+async function refresh(force = false): Promise<boolean> {
   setStatus("讀取中");
-  const response = await fetch("/api/money/data");
+  let response: Response;
+  try {
+    response = await fetch("/api/money/data");
+  } catch {
+    toast("暫時無法讀取資料。");
+    setStatus("讀取失敗");
+    return false;
+  }
   if (response.status === 401) {
     location.reload();
-    return;
+    return false;
   }
   if (!response.ok) {
     toast("暫時無法讀取資料。");
     setStatus("讀取失敗");
-    return;
+    return false;
   }
   state = (await response.json()) as MoneyState;
-  syncBoundInputs();
+  forceSync = force;
+  try {
+    syncBoundInputs();
+  } finally {
+    forceSync = false;
+  }
   renderLists();
   updateDerived();
   updateSimulator();
   text("#updated", state.updatedAt ? `更新於 ${formatTaipeiStamp(state.updatedAt)}（台北）` : "尚無更新");
   setStatus("");
+  return true;
 }
 
 function setValue(selector: string, value: string): void {
   const el = root.querySelector(selector);
   if (!(el instanceof HTMLInputElement)) return;
-  if (document.activeElement === el) return;
+  if (document.activeElement === el && !forceSync) return;
   if (el.value !== value) el.value = value;
 }
 
@@ -1232,7 +1262,7 @@ function bind(): void {
     const file = input.files?.[0];
     input.value = "";
     if (!file) return;
-    if (!window.confirm("匯入會取代目前的資料，並先把上一份存成今日快照。確定要匯入？")) return;
+    if (!window.confirm("匯入會取代目前的資料，上一份會另外留一份備份。確定要匯入？")) return;
     void file.text().then(async (raw) => {
       let payload: unknown;
       try {
