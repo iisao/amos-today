@@ -5,7 +5,8 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 ---
 
 <BaseLayout title="研究日誌" description="上鎖的頁面。" noindex>
-  <section class="mx-auto max-w-3xl px-6 pt-24 pb-24" id="phd">
+  <section class="mx-auto max-w-4xl px-6 pt-24 pb-24" id="phd">
+    <p class="kicker">博士班研究檔案</p>
     <h1 class="text-3xl sm:text-4xl font-medium leading-tight tracking-tight">
       研究日誌
     </h1>
@@ -23,25 +24,35 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     </div>
 
     <div id="vault" hidden>
-      <p class="mt-6 text-neutral-500">
-        一邊準備博士班，一邊記下想法與來源。<span id="updated"></span>
+      <p class="mt-4 text-neutral-500">
+        一邊準備博士班，一邊記下想法、來源與每一步的根據。<span id="updated"></span>
       </p>
 
       <nav class="tabs" role="tablist">
-        <button role="tab" data-tab="journal" aria-selected="true">日誌</button>
-        <button role="tab" data-tab="strategy" aria-selected="false">策略</button>
-        <button role="tab" data-tab="map" aria-selected="false">知識地圖</button>
-        <button role="tab" data-tab="library" aria-selected="false">資料</button>
+        <button role="tab" data-tab="home" aria-selected="true">總覽</button>
+        <button role="tab" data-tab="design" aria-selected="false">研究設計</button>
+        <button role="tab" data-tab="lit" aria-selected="false">文獻</button>
+        <button role="tab" data-tab="pilot" aria-selected="false">前導分析</button>
+        <button role="tab" data-tab="strategy" aria-selected="false">策略與時程</button>
+        <button role="tab" data-tab="refs" aria-selected="false">參考書目</button>
+        <button role="tab" data-tab="journal" aria-selected="false">研究日誌</button>
+        <button role="tab" data-tab="library" aria-selected="false">附錄</button>
         <button id="lock" type="button" class="lock">上鎖</button>
       </nav>
 
-      <div id="tab-journal" role="tabpanel">
-        <ul id="entries" class="mt-12 space-y-10"></ul>
+      <div id="tab-home" role="tabpanel"></div>
+      <article id="tab-design" class="doc" role="tabpanel" hidden></article>
+      <div id="tab-lit" role="tabpanel" hidden></div>
+      <div id="tab-pilot" role="tabpanel" hidden></div>
+      <div id="tab-strategy" role="tabpanel" hidden></div>
+      <div id="tab-refs" role="tabpanel" hidden></div>
+      <div id="tab-journal" role="tabpanel" hidden>
+        <div id="jhead"></div>
+        <ul id="entries" class="jlist"></ul>
         <article id="entry" class="doc" hidden></article>
       </div>
-      <article id="tab-strategy" class="doc" role="tabpanel" hidden></article>
-      <article id="tab-map" class="doc" role="tabpanel" hidden></article>
       <article id="tab-library" class="doc lib" role="tabpanel" hidden></article>
+      <div id="tip" hidden></div>
     </div>
   </section>
 </BaseLayout>
@@ -70,58 +81,387 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     }
 
     function esc(s) {
-      return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+      return String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+    }
+    // 圖上的說明文字放在加密內容裡（figures.json 的 text），這個檔是公開的，不寫研究內容。
+    const X = (k) => ((data && data.figures && data.figures.text) || {})[k] || "";
+    const TABS = ["home", "design", "lit", "pilot", "strategy", "refs", "journal", "library"];
+    const DAY = 86400000;
+    const dt = (s) => new Date(s + "T00:00:00");
+    const md = (s) => { const d = dt(s); return d.getMonth() + 1 + "/" + d.getDate(); };
+    const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+    const fig = (no, title, body, note) =>
+      '<figure class="fig"><figcaption><span class="figno">圖 ' + no + "</span>" + esc(title) + "</figcaption>" + body +
+      (note ? '<p class="fignote">' + note + "</p>" : "") + "</figure>";
+
+    // ---------- 浮動說明 ----------
+    function bindTips(root) {
+      const tip = $("tip");
+      root.querySelectorAll("[data-tip]").forEach((el) => {
+        const show = (ev) => {
+          tip.innerHTML = el.dataset.tip;
+          tip.hidden = false;
+          const r = el.getBoundingClientRect();
+          const x = Math.min(window.innerWidth - tip.offsetWidth - 8, Math.max(8, r.left + r.width / 2 - tip.offsetWidth / 2));
+          let y = r.top - tip.offsetHeight - 8;
+          if (y < 8) y = r.bottom + 8;
+          tip.style.left = x + "px";
+          tip.style.top = y + "px";
+        };
+        el.addEventListener("mouseenter", show);
+        el.addEventListener("focus", show);
+        el.addEventListener("click", show);
+        el.addEventListener("mouseleave", () => (tip.hidden = true));
+        el.addEventListener("blur", () => (tip.hidden = true));
+      });
     }
 
+    // ---------- 時間軸 ----------
+    function gantt(sch, compact) {
+      if (!sch) return "<p>（還沒有時程）</p>";
+      const W = 920, L = 96, R = 16, top = 34, rowH = compact ? 78 : 112;
+      const t0 = dt(sch.start).getTime(), t1 = dt(sch.end).getTime() + DAY;
+      const x = (s) => L + ((dt(s).getTime() - t0) / (t1 - t0)) * (W - L - R);
+      const H = top + rowH * sch.lanes.length + 26;
+      let g = "";
+      // 月份格線
+      for (let d = new Date(dt(sch.start)); d.getTime() < t1; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) {
+        const xs = L + ((d.getTime() - t0) / (t1 - t0)) * (W - L - R);
+        g += '<line class="grid" x1="' + xs + '" x2="' + xs + '" y1="' + (top - 6) + '" y2="' + (H - 22) + '"/>' +
+          '<text class="mon" x="' + (xs + 6) + '" y="18">' + (d.getMonth() + 1) + " 月</text>";
+      }
+      if (sch.squeeze) {
+        const a = x(sch.squeeze.from), b = x(sch.squeeze.to) + (W - L - R) / ((t1 - t0) / DAY);
+        g += '<rect class="squeeze" x="' + a + '" y="' + (top - 6) + '" width="' + (b - a) + '" height="' + (H - top - 16) + '"/>' +
+          '<text class="sqlabel" x="' + ((a + b) / 2) + '" y="' + (H - 6) + '" text-anchor="middle">' + esc(sch.squeeze.label) + "</text>";
+      }
+      const today = Date.now();
+      if (today > t0 && today < t1) {
+        const xs = L + ((today - t0) / (t1 - t0)) * (W - L - R);
+        g += '<line class="today" x1="' + xs + '" x2="' + xs + '" y1="' + (top - 10) + '" y2="' + (H - 22) + '"/><text class="todaylab" x="' + xs + '" y="' + (top - 14) + '" text-anchor="middle">今天</text>';
+      }
+      sch.lanes.forEach((ln, li) => {
+        const y = top + li * rowH;
+        g += '<line class="lane" x1="0" x2="' + W + '" y1="' + (y + rowH) + '" y2="' + (y + rowH) + '"/>' +
+          '<text class="lname" x="0" y="' + (y + 24) + '">' + esc(ln.name) + '</text><text class="lsub" x="0" y="' + (y + 42) + '">' + esc(ln.sub || "") + "</text>";
+        const items = sch.items.filter((it) => it.lane === ln.id);
+        const by = y + 10, bh = 20;
+        items.filter((it) => it.kind !== "point").forEach((it) => {
+          const a = x(it.from), b = x(it.to) + (W - L - R) / ((t1 - t0) / DAY);
+          const cls = "bar l-" + li + (it.kind === "window" ? " win" : "") + (it.tentative ? " tent" : "");
+          const tip = "<b>" + esc(it.label) + "</b><br>" + md(it.from) + " 到 " + md(it.to) + (it.tentative ? "<br>" + esc(X("tent")) : "");
+          g += '<rect tabindex="0" class="' + cls + '" x="' + a + '" y="' + by + '" width="' + Math.max(6, b - a - 2) + '" height="' + bh + '" rx="4" data-tip="' + esc(tip) + '"/>';
+          if (b - a > it.label.length * 13 + 10) g += '<text class="blabel' + (it.kind === "window" ? " dark" : "") + '" x="' + (a + 7) + '" y="' + (by + 14.5) + '">' + esc(it.label) + "</text>";
+          else g += '<text class="plabel" x="' + (b + 4) + '" y="' + (by + 14.5) + '">' + esc(it.label) + "</text>";
+        });
+        // 點：標籤上下交錯，避免互撞
+        const right = [-99, -99, -99];
+        const est = (s) => [...s].reduce((w, ch) => w + (ch.charCodeAt(0) > 255 ? 12.2 : 7.4), 0);
+        items.filter((it) => it.kind === "point").sort((p, q) => dt(p.date) - dt(q.date)).forEach((it) => {
+          const px = x(it.date);
+          const labeled = !compact || it.key;
+          const text = md(it.date) + " " + it.label.replace(/（.*?）/, "");
+          const half = est(text) / 2;
+          let lv = right.findIndex((r) => px - half > r + 10);
+          if (lv < 0) lv = right.indexOf(Math.min(...right));
+          if (labeled) right[lv] = px + half;
+          const cy = by + bh + 14;
+          const tip = "<b>" + esc(it.label) + "</b><br>" + md(it.date) + (it.done ? "<br>已完成" : "") + (it.tentative ? "<br>" + esc(X("tent")) : "");
+          g += '<g tabindex="0" class="pt l-' + li + (it.tentative ? " tent" : "") + (it.done ? " done" : "") + (it.key ? " key" : "") + '" data-tip="' + esc(tip) + '">' +
+            '<circle cx="' + px + '" cy="' + cy + '" r="' + (it.key ? 7 : 5) + '"/><rect x="' + (px - 9) + '" y="' + (cy - 12) + '" width="18" height="24" fill="transparent" stroke="none"/></g>';
+          if (labeled) g += '<text class="plabel' + (it.key ? " strong" : "") + '" x="' + px + '" y="' + (cy + 19 + lv * 14) + '" text-anchor="middle">' + esc(text) + "</text>";
+        });
+      });
+      return '<div class="scrollx"><svg class="gantt" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="時間軸">' + g + "</svg></div>" +
+        '<p class="legend"><span><i class="lg bar"></i>寫作</span><span><i class="lg win"></i>報名或寄件窗口</span><span><i class="lg dot"></i>時間點</span><span><i class="lg dot tent"></i>' + esc(X("tentLegend")) + '</span><span><i class="lg sq"></i>' + esc(sch.squeeze ? sch.squeeze.label : "") + "</span></p>";
+    }
+
+    function deadlines(sch, n) {
+      if (!sch) return "";
+      const now = Date.now() - DAY;
+      const rows = sch.items
+        .map((it) => ({ it, d: it.date || it.from }))
+        .filter((r) => dt(r.d).getTime() >= now && (r.it.kind !== "bar"))
+        .sort((a, b) => dt(a.d) - dt(b.d))
+        .slice(0, n);
+      const lane = (id) => sch.lanes.find((l) => l.id === id)?.name || "";
+      const li = (id) => sch.lanes.findIndex((l) => l.id === id);
+      return '<ol class="dl">' + rows.map((r) => {
+        const left = Math.ceil((dt(r.d).getTime() - Date.now()) / DAY);
+        return '<li><span class="dd">' + md(r.d) + '</span><span class="dn l-' + li(r.it.lane) + '">' + esc(lane(r.it.lane)) + "</span><span>" + esc(r.it.label) + (r.it.tentative ? '<em class="tent">暫定</em>' : "") + '</span><span class="dleft">' + (left <= 0 ? "今天" : "還有 " + left + " 天") + "</span></li>";
+      }).join("") + "</ol>";
+    }
+
+    // ---------- 總覽 ----------
+    function renderHome() {
+      const f = data.figures || {}, refs = data.refs || [], news = data.news;
+      const read = refs.filter((r) => r.read === "全文").length;
+      const next = (data.schedule?.items || []).filter((it) => it.kind !== "bar").map((it) => it.date || it.from).filter((d) => dt(d).getTime() >= Date.now() - DAY).sort()[0];
+      const left = next ? Math.max(0, Math.ceil((dt(next).getTime() - Date.now()) / DAY)) : null;
+      const tiles = [
+        [data.entries.length, "篇", "研究日誌", "journal"],
+        [refs.length, "筆", "參考書目，其中讀過全文 " + read + " 筆", "refs"],
+        [news ? news.total : 0, "則", X("tileNews"), "pilot"],
+        [left ?? "–", "天", "距離下一個時間點" + (next ? "（" + md(next) + "）" : ""), "strategy"],
+      ];
+      $("tab-home").innerHTML =
+        '<section class="hero"><p class="eyebrow">研究主問題</p><blockquote>' + esc(f.question || "") + '</blockquote><p class="sub">' + esc(f.questionNote || "") + "</p></section>" +
+        '<div class="tiles">' + tiles.map((t) => '<a href="#' + t[3] + '" data-go="' + t[3] + '" class="tile"><b>' + t[0] + "<small>" + t[1] + "</small></b><span>" + esc(t[2]) + "</span></a>").join("") + "</div>" +
+        fig(1, "三層證據：查了什麼，看到什麼", evidence(f), f.evidenceNote ? esc(f.evidenceNote) : "") +
+        fig(2, X("fig2"), gantt(data.schedule, true), "完整時程與各校打法在「策略與時程」。") +
+        '<h2 class="h">接下來的時間點</h2>' + deadlines(data.schedule, 7) +
+        '<h2 class="h">最近的日誌</h2><ul class="jlist">' + data.entries.slice(0, 2).map(entryCard).join("") + "</ul>";
+    }
+    function evidence(f) {
+      const ev = f.evidence || [];
+      return '<div class="ev">' + ev.map((e) =>
+        '<div class="evc"><h3>' + esc(e.layer) + '</h3><p class="lab">查了什麼</p><p>' + esc(e.looked) + '</p><p class="lab">看到什麼</p><p class="found">' + esc(e.found) + '</p><p class="lim">限制：' + esc(e.limit) + "</p></div>").join("") + "</div>";
+    }
+
+    // ---------- 研究設計裡的圖 ----------
+    function chronicleFig() {
+      const ch = (data.chronicle || []).slice().sort((a, b) => a.date.localeCompare(b.date));
+      if (!ch.length) return "";
+      const row = (c) => '<li class="' + (c.certainty === "待核" ? "unsure" : "") + '"><time>' + esc(c.date.replace(/-/g, "/")) + "</time><div><p>" + esc(c.event) + '</p><p class="src">來源：' +
+        (c.url && /^https?:/.test(c.url) ? '<a href="' + esc(c.url) + '" target="_blank" rel="noopener noreferrer">' + esc(c.source || "連結") + "</a>" : esc(c.source || "未記")) +
+        (c.certainty === "待核" ? "｜待核" : "") + "</p></div></li>";
+      const sure = ch.filter((c) => c.certainty !== "待核");
+      return fig("D1", X("figD1"), '<ol class="chron">' + sure.map(row).join("") + "</ol>" +
+        '<details class="more"><summary>展開全部 ' + ch.length + " 筆（含待核 " + (ch.length - sure.length) + ' 筆）</summary><ol class="chron">' + ch.map(row).join("") + "</ol></details>",
+        "實心圓點是對過原始來源的；空心是只見單一來源或數字有兩種說法，還要再核。");
+    }
+    function rqFig() {
+      const q = (data.figures || {}).bridge?.mine || [];
+      return fig("D2", "一個主問題，兩個子題",
+        '<div class="rq"><div class="rqmain">' + esc((data.figures || {}).question || "") + '</div><div class="rqsplit">' +
+        '<div><span>子題一</span><b>' + esc(q[0] || "") + "</b><p>" + esc(X("rq1")) + "</p></div>" +
+        '<div class="strong"><span>子題二</span><b>' + esc(q[1] || "") + "</b><p>" + esc(X("rq2")) + "</p></div></div></div>");
+    }
+    function bridgeFig() {
+      const b = (data.figures || {}).bridge;
+      if (!b) return "";
+      const col = (c) => '<div class="bcol"><p class="bsub">' + esc(c.sub) + "</p><h3>" + esc(c.title) + "</h3><ul>" + c.items.map((i) => "<li>" + esc(i) + "</li>").join("") + "</ul></div>";
+      return fig("D3", "理論位置：接起兩批互不引用的文獻",
+        '<div class="bridge">' + col(b.left) + '<div class="bmid"><p class="gap">' + esc(b.gap) + '</p><div class="span"><span>' + esc(b.mine[0]) + "</span><i></i><span>" + esc(b.mine[1]) + '</span></div><p class="me">本研究</p></div>' + col(b.right) + "</div>", esc(b.note));
+    }
+
+    // ---------- 文獻 ----------
+    const READS = ["全文", "部分", "摘要", "未讀", "未標"];
+    function renderLit() {
+      const refs = data.refs || [];
+      const groups = [...new Set(refs.map((r) => r.group))];
+      const rows = groups.map((g) => {
+        const rs = refs.filter((r) => r.group === g);
+        return { g, n: rs.length, c: READS.map((k) => rs.filter((r) => r.read === k).length) };
+      }).sort((a, b) => b.n - a.n);
+      const max = Math.max(1, ...rows.map((r) => r.n));
+      const stack = '<div class="hb">' + rows.map((r) =>
+        '<div class="hrow"><span class="hl">' + esc(r.g) + '</span><span class="ht"><span class="hbar" style="width:' + (r.n / max) * 100 + '%">' +
+        r.c.map((n, i) => (n ? '<i tabindex="0" class="rd r' + i + '" style="flex:' + n + '" data-tip="' + esc("<b>" + r.g + "</b><br>" + READS[i] + "：" + n + " 筆") + '"></i>' : "")).join("") +
+        '</span></span><span class="hv">' + r.n + "</span></div>").join("") + "</div>" + readLegend();
+      const tot = READS.map((k) => refs.filter((r) => r.read === k).length);
+      const own = refs.filter((r) => r.group === X("ownGroup") && /^\d{4}/.test(r.year));
+      const yc = {};
+      own.forEach((r) => (yc[r.year.slice(0, 4)] = (yc[r.year.slice(0, 4)] || 0) + 1));
+      $("tab-lit").innerHTML =
+        '<p class="lead">書目共 ' + refs.length + " 筆。讀過全文 " + tot[0] + " 筆、讀過一部分 " + tot[1] + " 筆、只見摘要 " + tot[2] + " 筆、還沒讀 " + tot[3] + " 筆" + (tot[4] ? "、沒標閱讀狀態 " + tot[4] + " 筆" : "") + "。" + esc(X("litCaveat")) + "</p>" +
+        fig("L1", "各主題的書目量與閱讀進度", stack, "一條橫槓是一個主題，長度是筆數，深淺是讀到哪。") +
+        (own.length ? fig("L2", X("figL2") + "（" + own.length + " 筆有年份）", yearBars(yc, 1996, 2026, "筆"), esc(X("figL2note"))) : "") +
+        bridgeFig() +
+        '<h2 class="h">知識地圖與閱讀狀態</h2><div class="doc">' + data.map + "</div>";
+    }
+    function readLegend() {
+      return '<p class="legend">' + READS.map((k, i) => '<span><i class="lg rd r' + i + '"></i>' + (k === "部分" ? "讀過一部分" : k === "摘要" ? "只見摘要" : k === "未讀" ? "還沒讀" : k === "未標" ? "沒標" : "讀過全文") + "</span>").join("") + "</p>";
+    }
+
+    // ---------- 年份長條 ----------
+    function yearBars(counts, y0, y1, unit) {
+      const W = 920, H = 270, L = 34, B = 30, T = 64, R = 8;
+      const n = y1 - y0 + 1, bw = (W - L - R) / n;
+      const max = Math.max(1, ...Object.values(counts));
+      const step = max > 30 ? 20 : max > 12 ? 5 : 2;
+      const y = (v) => H - B - (v / max) * (H - B - T);
+      let g = "";
+      for (let v = 0; v <= max; v += step) g += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text class="ax" x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + v + "</text>";
+      const marks = (data.figures || {}).yearMarks || [];
+      marks.forEach((m, i) => {
+        if (m.from) {
+          const a = L + (m.from - y0) * bw, b = L + (m.to - y0 + 1) * bw;
+          g += '<rect class="band" x="' + a + '" y="' + (T - 8) + '" width="' + (b - a) + '" height="' + (H - B - T + 8) + '"/><text class="mk" x="' + ((a + b) / 2) + '" y="' + (14 + (i % 3) * 16) + '" text-anchor="middle">' + esc(m.label) + "</text>";
+        } else {
+          const xx = L + (m.year - y0 + 0.5) * bw;
+          g += '<line class="mkl" x1="' + xx + '" x2="' + xx + '" y1="' + (18 + (i % 3) * 16) + '" y2="' + (H - B) + '"/><text class="mk" x="' + xx + '" y="' + (14 + (i % 3) * 16) + '" text-anchor="' + (m.year - y0 < 3 ? "start" : m.year > y1 - 3 ? "end" : "middle") + '">' + esc(m.label) + "</text>";
+        }
+      });
+      for (let yr = y0; yr <= y1; yr++) {
+        const v = counts[yr] || 0, xx = L + (yr - y0) * bw;
+        if (v) g += '<path tabindex="0" class="ybar" d="' + roundTop(xx + 2, y(v), bw - 4, H - B - y(v), 3) + '" data-tip="' + esc("<b>" + yr + " 年</b><br>" + v + " " + unit) + '"/>';
+        else g += '<circle class="zero" cx="' + (xx + bw / 2) + '" cy="' + (H - B - 3) + '" r="1.5"/>';
+        if (yr % 5 === 0 || yr === y0 || (yr === y1 && yr % 5 > 1)) g += '<text class="ax" x="' + (xx + bw / 2) + '" y="' + (H - 10) + '" text-anchor="middle">' + yr + "</text>";
+      }
+      const peak = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+      if (peak) g += '<text class="val" x="' + (L + (peak[0] - y0 + 0.5) * bw + bw / 2 + 4) + '" y="' + (y(peak[1]) + 12) + '">' + peak[1] + " " + unit + "</text>";
+      return '<div class="scrollx"><svg class="yb" viewBox="0 0 ' + W + " " + H + '" role="img">' + g + "</svg></div>";
+    }
+    function roundTop(x, y, w, h, r) {
+      r = Math.min(r, h, w / 2);
+      return "M" + x + "," + (y + h) + "V" + (y + r) + "Q" + x + "," + y + " " + (x + r) + "," + y + "H" + (x + w - r) + "Q" + (x + w) + "," + y + " " + (x + w) + "," + (y + r) + "V" + (y + h) + "Z";
+    }
+
+    // ---------- 前導分析 ----------
+    function renderPilot() {
+      const n = data.news;
+      if (!n) { $("tab-pilot").innerHTML = "<p>（還沒有資料）</p>"; return; }
+      const yc = {};
+      Object.entries(n.years).forEach(([k, v]) => (yc[+k] = v));
+      // 熱度表：每一格是該時期裡這個主軸占幾成
+      const heat = '<div class="scrollx"><table class="heat"><thead><tr><th>時期</th><th class="num">則數</th>' + n.frames.map((f) => "<th" + (f === X("focusFrame") ? ' class="focus"' : "") + ">" + esc(f) + "</th>").join("") + "</tr></thead><tbody>" +
+        n.periods.map((p, i) => "<tr><th>" + esc(p.name) + '</th><td class="num">' + p.n + "</td>" + n.matrix[i].map((v, j) => {
+          const s = p.n ? v / p.n : 0;
+          return '<td tabindex="0" class="cell' + (s >= 0.2 ? " hot" : "") + (n.frames[j] === X("focusFrame") ? " focus" : "") + '" style="--s:' + s.toFixed(3) + '" data-tip="' + esc("<b>" + p.name + "</b><br>" + n.frames[j] + "：" + v + " 則，占這個時期 " + Math.round(s * 100) + "%") + '">' + (v || "·") + "</td>";
+        }).join("") + "</tr>").join("") + "</tbody></table></div>";
+      const A = n.halves[0], B = n.halves[1], MM = X("mainMedia");
+      const sp = [...new Set([...Object.keys(A.speakers), ...Object.keys(B.speakers)])]
+        .map((k) => ({ k, a: A.speakers[k] || 0, b: B.speakers[k] || 0 }))
+        .sort((p, q) => q.a + q.b - (p.a + p.b));
+      const spMax = Math.max(...sp.map((s) => Math.max(s.a / A.n, s.b / B.n)));
+      const speakers = '<div class="pair">' + sp.map((s) =>
+        '<div class="prow' + (s.k === X("focusSpeaker") ? " focus" : "") + '"><span class="pl">' + esc(s.k) + '</span><span class="pb">' +
+        '<i tabindex="0" class="a" style="width:' + ((s.a / A.n) / spMax) * 86 + '%" data-tip="' + esc("<b>" + s.k + "</b><br>1996 到 2010：" + s.a + " 則（" + pct(s.a, A.n) + "%）") + '"></i><em>' + pct(s.a, A.n) + "%</em><br>" +
+        '<i tabindex="0" class="b" style="width:' + ((s.b / B.n) / spMax) * 86 + '%" data-tip="' + esc("<b>" + s.k + "</b><br>2011 到 2026：" + s.b + " 則（" + pct(s.b, B.n) + "%）") + '"></i><em>' + pct(s.b, B.n) + "%</em></span></div>").join("") + "</div>" +
+        '<p class="legend"><span><i class="lg a"></i>1996 到 2010（' + A.n + ' 則）</span><span><i class="lg b"></i>2011 到 2026（' + B.n + " 則）</span></p>";
+      const mv = (data.figures || {}).memoryVoices;
+      const mvMax = mv ? Math.max(...mv.rows.map((r) => r.n)) : 1;
+      const voices = mv ? '<div class="hb">' + mv.rows.map((r) =>
+        '<div class="hrow' + (r.focus ? " focus" : "") + '"><span class="hl wide">' + esc(r.who) + '</span><span class="ht"><span class="hbar one" style="width:' + (r.n / mvMax) * 100 + '%"></span></span><span class="hv">' + r.n + "</span></div>").join("") + "</div>" : "";
+      const split = (h, key, a, b, la, lb) => {
+        const va = h[key][a] || 0, vb = h[key][b] || 0;
+        return '<div class="split"><span class="sl">' + esc(h.half === "前期" ? "1996 到 2010" : "2011 到 2026") + '</span><span class="sb"><i class="s1" style="flex:' + va + '">' + (pct(va, h.n) < 16 ? "" : la + " ") + pct(va, h.n) + '%</i><i class="s2" style="flex:' + vb + '">' + (pct(vb, h.n) < 16 ? "" : lb + " ") + pct(vb, h.n) + "%</i></span></div>";
+      };
+      $("tab-pilot").innerHTML =
+        '<div class="warn"><h3>先看限制</h3><ul>' + ((data.figures || {}).pilotWarn || []).map((w) => "<li>" + esc(w.replace("{total}", n.total).replace("{a}", pct(A.media[MM], A.n)).replace("{b}", pct(B.media[MM], B.n)).replace("{full}", A.read["全文"] || 0)) + "</li>").join("") + "</ul></div>" +
+        fig("P1", X("p1") + "（共 " + n.total + " 則）", yearBars(yc, 1996, 2026, "則"), esc(X("p1note"))) +
+        fig("P2", X("p2"), heat, "每一格的數字是則數，顏色深淺是它占那個時期的比例。框起來的那一欄是「" + esc(X("focusFrame")) + "」。") +
+        fig("P3", X("p3"), speakers, "每一組上面是前半段、下面是後半段，長度是占該段的比例。") +
+        (mv ? fig("P4", X("p4") + "（" + mv.n + " 則）", voices, esc(mv.base) + "。" + esc(mv.note)) : "") +
+        fig("P5", "樣本的偏向", '<div class="splits"><h4>來源</h4>' + split(A, "media", MM, "其他媒體", MM, "其他") + split(B, "media", MM, "其他媒體", MM, "其他") + "<h4>讀到的程度</h4>" + split(A, "read", "全文", "摘要", "逐字讀完", "只讀前段") + split(B, "read", "全文", "摘要", "逐字讀完", "只讀前段") + "</div>", "完整分析與逐則清單在「附錄」。");
+    }
+
+    // ---------- 策略與時程 ----------
+    function renderStrategy() {
+      $("tab-strategy").innerHTML = fig("S1", X("figS1"), gantt(data.schedule, false), esc(X("figS1note"))) +
+        '<h2 class="h">接下來的時間點</h2>' + deadlines(data.schedule, 10) + '<article class="doc">' + data.strategy + "</article>";
+    }
+
+    // ---------- 參考書目 ----------
+    let refFilter = { group: "", read: "", q: "" };
+    function cite(r) {
+      const en = r.lang !== "zh" && r.lang !== "ja" && r.lang !== "ko";
+      const au = (r.authors || []).length ? (en ? r.authors.join(", ") : r.authors.join("、")) : "（作者未記）";
+      const yr = r.year || (en ? "n.d." : "無日期");
+      r = Object.assign({}, r, { title: r.title || "（題名待補）" });
+      const link = r.doi ? ' <a href="https://doi.org/' + esc(r.doi.replace(/^https?:\/\/doi\.org\//, "")) + '" target="_blank" rel="noopener noreferrer">https://doi.org/' + esc(r.doi.replace(/^https?:\/\/doi\.org\//, "")) + "</a>"
+        : r.url && /^https?:/.test(r.url) ? ' <a href="' + esc(r.url) + '" target="_blank" rel="noopener noreferrer">連結</a>' : "";
+      if (en) return esc(au) + " (" + esc(yr) + "). " + esc(r.title) + (/[.?!]$/.test(r.title) ? "" : ".") + (r.container ? " <i>" + esc(r.container) + "</i>" : "") + (r.detail ? ", " + esc(r.detail) : "") + (r.container || r.detail ? "." : "") + link;
+      return esc(au) + "（" + esc(yr) + "）。" + esc(r.title) + "。" + (r.container ? esc(r.container) : "") + (r.detail ? (r.container ? "，" : "") + esc(r.detail) : "") + (r.container || r.detail ? "。" : "") + link;
+    }
+    function renderRefs() {
+      const refs = data.refs || [];
+      const groups = [...new Set(refs.map((r) => r.group))];
+      const hit = (r) => (!refFilter.group || r.group === refFilter.group) && (!refFilter.read || r.read === refFilter.read) &&
+        (!refFilter.q || (r.authors.join(" ") + r.title + r.container + r.year).toLowerCase().includes(refFilter.q.toLowerCase()));
+      const shown = refs.filter(hit);
+      const chip = (kind, val, label, n) => '<button type="button" class="chip' + (refFilter[kind] === val ? " on" : "") + '" data-k="' + kind + '" data-v="' + esc(val) + '">' + esc(label) + (n != null ? " <small>" + n + "</small>" : "") + "</button>";
+      const key = (r) => (r.authors[0] || r.title || "");
+      const list = (rs) => rs.slice().sort((a, b) => key(a).localeCompare(key(b), "zh-Hant-u-co-stroke") || a.year.localeCompare(b.year)).map((r) => {
+        const ri = READS.indexOf(r.read);
+        const missing = !r.year || !r.container || !r.title;
+        return '<li id="' + esc(r.id) + '"><span class="rdot rd r' + (ri < 0 ? 4 : ri) + '" title="' + esc(r.read) + '"></span><div><p class="cite">' + cite(r) + '</p><p class="rmeta"><span>' + esc(r.type) + "</span><span>" + esc(r.read === "未標" ? "閱讀狀態沒標" : r.read === "全文" ? "讀過全文" : r.read === "部分" ? "讀過一部分" : r.read === "摘要" ? "只見摘要" : "還沒讀") + "</span>" +
+          (r.verified ? "<span>書目已核</span>" : '<span class="un">書目未核</span>') + (missing ? '<span class="un">書目待補</span>' : "") + "</p>" +
+          (r.use ? '<p class="ruse">用處：' + esc(r.use) + "</p>" : "") + (r.caution ? '<p class="rcau">注意：' + esc(r.caution) + "</p>" : "") + "</div></li>";
+      }).join("");
+      const zh = shown.filter((r) => r.lang === "zh"), other = shown.filter((r) => r.lang !== "zh");
+      $("tab-refs").innerHTML =
+        '<p class="lead">共 ' + refs.length + " 筆，現在顯示 " + shown.length + " 筆。排列方式參照 APA 第七版：中文在前、依第一作者筆畫；外文在後、依字母。<strong>欄位只填查證紀錄裡有的，缺的留空，不補猜。</strong>標「書目未核」的，引用前要對回原件。</p>" +
+        '<div class="filters"><input id="refq" type="search" placeholder="搜尋作者、題名、年份" value="' + esc(refFilter.q) + '" />' +
+        '<div class="chips">' + chip("group", "", "全部主題", refs.length) + groups.map((g) => chip("group", g, g, refs.filter((r) => r.group === g).length)).join("") + "</div>" +
+        '<div class="chips">' + chip("read", "", "不分閱讀狀態") + READS.map((k) => chip("read", k, k === "全文" ? "讀過全文" : k === "部分" ? "讀過一部分" : k === "摘要" ? "只見摘要" : k === "未讀" ? "還沒讀" : "沒標", refs.filter((r) => r.read === k).length)).join("") + "</div></div>" +
+        (zh.length ? '<h2 class="h">中文（' + zh.length + '）</h2><ol class="refs">' + list(zh) + "</ol>" : "") +
+        (other.length ? '<h2 class="h">外文（' + other.length + '）</h2><ol class="refs">' + list(other) + "</ol>" : "") +
+        (!shown.length ? "<p>沒有符合的書目。</p>" : "") + readLegend();
+      $("tab-refs").querySelectorAll(".chip").forEach((b) => b.addEventListener("click", () => { refFilter[b.dataset.k] = b.dataset.v; renderRefs(); }));
+      const q = $("refq");
+      q.addEventListener("input", () => { refFilter.q = q.value; clearTimeout(q._t); q._t = setTimeout(() => { renderRefs(); const n = $("refq"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }, 250); });
+    }
+
+    // ---------- 研究日誌 ----------
+    let tagFilter = "";
+    function entryCard(e) {
+      const i = data.entries.indexOf(e);
+      const text = e.html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+      return '<li><a href="#journal" data-i="' + i + '" class="item"><span class="day"><b>' + esc(e.date.slice(8)) + "</b>" + esc(e.date.slice(0, 7).replace("-", "/")) + '</span><div><p class="no">第 ' + (data.entries.length - i) + " 篇</p><h2>" + esc(e.title) + '</h2><span class="tags">' + e.tags.map((t) => "<em>" + esc(t) + "</em>").join("") + "</span><p>" + esc(text.slice(0, 96)) + "…</p></div></a></li>";
+    }
+    function bindEntries(root) {
+      root.querySelectorAll("a.item").forEach((a) => a.addEventListener("click", (ev) => { ev.preventDefault(); selectTab("journal"); showEntry(+a.dataset.i); }));
+    }
     function showList() {
       $("entry").hidden = true;
       $("entries").hidden = false;
+      $("jhead").hidden = false;
+      const tags = {};
+      data.entries.forEach((e) => e.tags.forEach((t) => (tags[t] = (tags[t] || 0) + 1)));
+      const first = data.entries[data.entries.length - 1], last = data.entries[0];
+      $("jhead").innerHTML = '<p class="lead">共 ' + data.entries.length + " 篇" + (first ? "，" + esc(first.date.replace(/-/g, "/")) + " 到 " + esc(last.date.replace(/-/g, "/")) : "") + "。寫法：引號裡只放我的原話，其餘標明是西西整理；每篇記當天確認的事、做的決定、還不知道的。</p>" +
+        '<div class="chips"><button type="button" class="chip' + (!tagFilter ? " on" : "") + '" data-t="">全部</button>' + Object.entries(tags).sort((a, b) => b[1] - a[1]).map(([t, n]) => '<button type="button" class="chip' + (tagFilter === t ? " on" : "") + '" data-t="' + esc(t) + '">' + esc(t) + " <small>" + n + "</small></button>").join("") + "</div>";
+      $("jhead").querySelectorAll(".chip").forEach((b) => b.addEventListener("click", () => { tagFilter = b.dataset.t; showList(); }));
+      $("entries").innerHTML = data.entries.filter((e) => !tagFilter || e.tags.includes(tagFilter)).map(entryCard).join("");
+      bindEntries($("entries"));
     }
-
     function showEntry(i) {
       const e = data.entries[i];
+      const nav = (j, label) => (data.entries[j] ? '<a href="#journal" data-j="' + j + '">' + label + esc(data.entries[j].title) + "</a>" : "<span></span>");
       $("entry").innerHTML =
-        '<p class="back"><a href="#" id="back">← 回日誌清單</a></p>' +
-        "<h2>" + esc(e.title) + "</h2>" +
-        '<p class="meta">' + esc(e.date) + (e.tags.length ? " ｜ " + esc(e.tags.join("、")) : "") + "</p>" +
-        e.html;
+        '<p class="back"><a href="#journal" id="back">← 回日誌清單</a></p>' +
+        '<header class="ehead"><p class="no">研究日誌　第 ' + (data.entries.length - i) + " 篇</p><h2>" + esc(e.title) + '</h2><dl><div><dt>日期</dt><dd>' + esc(e.date.replace(/-/g, "/")) + "</dd></div><div><dt>關鍵詞</dt><dd>" + esc(e.tags.join("、") || "未標") + "</dd></div></dl></header>" +
+        e.html + '<nav class="enav">' + nav(i + 1, "← 前一篇｜") + nav(i - 1, "後一篇｜") + "</nav>";
       $("entries").hidden = true;
+      $("jhead").hidden = true;
       $("entry").hidden = false;
       $("back").addEventListener("click", (ev) => { ev.preventDefault(); showList(); window.scrollTo(0, 0); });
+      $("entry").querySelectorAll("[data-j]").forEach((a) => a.addEventListener("click", (ev) => { ev.preventDefault(); showEntry(+a.dataset.j); }));
       window.scrollTo(0, 0);
     }
 
     function render() {
       const d = new Date(data.updated);
       $("updated").textContent = "最後更新 " + d.getFullYear() + "/" + (d.getMonth() + 1) + "/" + d.getDate() + "。";
-      $("entries").innerHTML = data.entries
-        .map((e, i) => {
-          const text = e.html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
-          return (
-            '<li class="border-b border-neutral-100 pb-10"><a href="#" data-i="' + i + '" class="item">' +
-            '<span class="day"><b>' + esc(e.date.slice(8)) + "</b>" + esc(e.date.slice(0, 7).replace("-", "/")) + "</span>" +
-            "<div><h2>" + esc(e.title) + "</h2>" +
-            '<span class="tags">' + esc(e.tags.join(" ｜ ")) + "</span>" +
-            "<p>" + esc(text.slice(0, 90)) + "…</p></div></a></li>"
-          );
-        })
-        .join("");
-      $("entries").querySelectorAll("a.item").forEach((a) =>
-        a.addEventListener("click", (ev) => { ev.preventDefault(); showEntry(+a.dataset.i); }),
-      );
-      $("tab-strategy").innerHTML = data.strategy;
-      $("tab-map").innerHTML = data.map;
+      data.entries = data.entries || [];
+      renderHome();
+      $("tab-design").innerHTML = data.design || "<p>（還沒有內容）</p>";
+      const figs = { chronicle: chronicleFig, rq: rqFig, bridge: bridgeFig };
+      $("tab-design").querySelectorAll("[data-fig]").forEach((el) => { el.outerHTML = (figs[el.dataset.fig] || (() => ""))(); });
+      renderLit();
+      renderPilot();
+      renderStrategy();
+      renderRefs();
+      showList();
       $("tab-library").innerHTML = (data.library || []).length
-        ? data.library.map((d) => "<details><summary>" + esc(d.title) + "</summary>" + d.html + "</details>").join("")
+        ? '<p class="lead">這一波查證與分析的完整原稿，以及逐則清單。</p>' + data.library.map((d) => "<details><summary>" + esc(d.title) + "</summary>" + d.html + "</details>").join("")
         : "<p>（還沒有內容）</p>";
+      bindEntries($("tab-home"));
+      $("tab-home").querySelectorAll("[data-go]").forEach((a) => a.addEventListener("click", (ev) => { ev.preventDefault(); selectTab(a.dataset.go); window.scrollTo(0, 0); }));
+      bindTips($("vault"));
       $("gate").hidden = true;
       $("vault").hidden = false;
     }
 
     function selectTab(name) {
+      if (!TABS.includes(name)) name = "home";
       document.querySelectorAll('#phd [role="tab"]').forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
-      ["journal", "strategy", "map", "library"].forEach((t) => ($("tab-" + t).hidden = t !== name));
+      TABS.forEach((t) => ($("tab-" + t).hidden = t !== name));
       if (name === "journal") showList();
+      if (history.replaceState) history.replaceState(null, "", "#" + name);
+      $("tip").hidden = true;
     }
 
     document.querySelectorAll('#phd [role="tab"]').forEach((b) => b.addEventListener("click", () => selectTab(b.dataset.tab)));
@@ -143,6 +483,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         sessionStorage.setItem(KEY, pass);
         msg.textContent = "";
         render();
+        selectTab((location.hash || "").slice(1) || "home");
       } catch (err) {
         sessionStorage.removeItem(KEY);
         if (!quiet) msg.textContent = err && err.message === "load" ? "內容載入失敗，請重新整理再試一次。" : "密碼不對，再試一次。";
@@ -241,4 +582,231 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   #phd .kmap b.s1 { background: var(--color-accent-soft); }
   #phd .kmap b.s0 { border-style: dashed; border-color: #a3a3a3; }
   #phd .klegend { font-size: 0.8rem; color: #737373; display: flex; flex-wrap: wrap; gap: 0.3rem 0.4rem; align-items: center; }
+
+  /* ===== 2026-12-13 研究檔案改版 ===== */
+  #phd {
+    --ink: #171717; --ink2: #525252; --ink3: #8a8a8a; --line: #e5e5e5; --line2: #f0f0f0;
+    --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #737373;
+    --r0: #1a4d3a; --r1: #5b8f78; --r2: #a9c7b8; --r3: #e4e4e4;
+  }
+  #phd .kicker { font-size: 0.78rem; letter-spacing: 0.22em; color: var(--color-accent); margin-bottom: 0.6rem; }
+  #phd .tabs { gap: 1.4rem; overflow-x: auto; white-space: nowrap; position: sticky; top: 0; z-index: 5; background: rgba(255,255,255,0.94); backdrop-filter: blur(6px); scrollbar-width: none; }
+  #phd .tabs::-webkit-scrollbar { display: none; }
+  #phd .tabs button { flex: none; }
+  #phd .tabs .lock { position: sticky; right: 0; background: #fff; padding-left: 0.8rem; }
+  #phd [role="tabpanel"] { margin-top: 2.2rem; }
+  #phd article.doc[role="tabpanel"] { margin-top: 2.2rem; }
+  #phd .lead { font-size: 1.02rem; line-height: 1.9; color: var(--ink2); max-width: 44rem; }
+  #phd .h { font-family: var(--font-serif); font-size: 1.35rem; font-weight: 500; margin-top: 3.2rem; padding-top: 1.1rem; border-top: 2px solid var(--ink); }
+
+  /* 圖 */
+  #phd .fig { margin: 2.6rem 0 0; padding: 1.3rem 1.4rem 1.2rem; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  #phd .fig figcaption { font-size: 1.08rem; font-weight: 500; color: var(--ink); margin-bottom: 1rem; line-height: 1.5; }
+  #phd .figno { display: inline-block; margin-right: 0.7rem; font-size: 0.74rem; letter-spacing: 0.14em; color: var(--color-accent); border: 1px solid var(--color-accent); border-radius: 4px; padding: 0.05rem 0.45rem; vertical-align: 2px; }
+  #phd .fignote { margin-top: 0.9rem; font-size: 0.9rem; line-height: 1.75; color: var(--ink2); }
+  #phd .scrollx { overflow-x: auto; }
+  #phd .scrollx svg { min-width: 760px; width: 100%; height: auto; display: block; }
+  #phd .legend { margin-top: 0.8rem; display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; font-size: 0.86rem; color: var(--ink2); }
+  #phd .legend span { display: inline-flex; align-items: center; gap: 0.45rem; }
+  #phd .lg { display: inline-block; width: 1.1rem; height: 0.75rem; border-radius: 3px; }
+  #phd .lg.bar { background: var(--s4); }
+  #phd .lg.win { background: repeating-linear-gradient(135deg, #bdbdbd 0 3px, #f5f5f5 3px 6px); border: 1px solid #a3a3a3; }
+  #phd .lg.dot { width: 0.75rem; border-radius: 50%; background: var(--ink); }
+  #phd .lg.dot.tent { background: #fff; border: 2px dashed var(--ink2); }
+  #phd .lg.sq { background: #fbeceb; border: 1px dashed #c0392b; }
+  #phd .lg.a { background: var(--s1); } #phd .lg.b { background: var(--s2); }
+  #phd #tip { position: fixed; z-index: 50; max-width: 17rem; padding: 0.55rem 0.75rem; font-size: 0.86rem; line-height: 1.6; color: #fff; background: #1f1f1f; border-radius: 6px; pointer-events: none; box-shadow: 0 4px 14px rgba(0,0,0,0.18); }
+
+  /* 時間軸 */
+  #phd svg text { font-family: var(--font-sans); }
+  #phd .gantt .grid, #phd .yb .grid { stroke: var(--line2); stroke-width: 1; }
+  #phd .gantt .lane { stroke: var(--line); stroke-dasharray: 2 4; }
+  #phd .gantt .mon { font-size: 13px; fill: var(--ink3); }
+  #phd .gantt .lname { font-size: 16px; font-weight: 600; fill: var(--ink); }
+  #phd .gantt .lsub { font-size: 12px; fill: var(--ink3); }
+  #phd .gantt .squeeze { fill: #fbeceb; stroke: #c0392b; stroke-dasharray: 4 4; stroke-width: 1; opacity: 0.7; }
+  #phd .gantt .sqlabel { font-size: 12px; fill: #a93226; }
+  #phd .gantt .today { stroke: var(--color-accent); stroke-width: 2; }
+  #phd .gantt .todaylab { font-size: 12px; fill: var(--color-accent); font-weight: 600; }
+  #phd .gantt .bar { stroke: #fff; stroke-width: 2; cursor: default; }
+  #phd .gantt .bar.l-0, #phd .gantt .pt.l-0 circle { fill: var(--s1); }
+  #phd .gantt .bar.l-1, #phd .gantt .pt.l-1 circle { fill: var(--s2); }
+  #phd .gantt .bar.l-2, #phd .gantt .pt.l-2 circle { fill: var(--s3); }
+  #phd .gantt .bar.l-3, #phd .gantt .pt.l-3 circle { fill: var(--s4); }
+  #phd .gantt .bar.win { fill-opacity: 0.22; stroke-width: 1.5; }
+  #phd .gantt .bar.win.l-0 { stroke: var(--s1); } #phd .gantt .bar.win.l-1 { stroke: var(--s2); } #phd .gantt .bar.win.l-2 { stroke: var(--s3); }
+  #phd .gantt .bar.tent { stroke-dasharray: 4 3; }
+  #phd .gantt .pt circle { stroke: #fff; stroke-width: 2; }
+  #phd .gantt .pt.tent circle { fill: #fff; stroke-width: 2; stroke-dasharray: 3 2; }
+  #phd .gantt .pt.tent.l-1 circle { stroke: var(--s2); } #phd .gantt .pt.tent.l-2 circle { stroke: var(--s3); }
+  #phd .gantt .pt.done circle { fill: var(--ink3); }
+  #phd .gantt .blabel { font-size: 12.5px; fill: #fff; font-weight: 600; pointer-events: none; }
+  #phd .gantt .blabel.dark { fill: var(--ink); }
+  #phd .gantt .plabel { font-size: 11.5px; fill: var(--ink2); }
+  #phd .gantt .plabel.strong { fill: var(--ink); font-weight: 600; }
+  #phd .gantt [tabindex]:focus, #phd .yb [tabindex]:focus { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+  /* 年份長條 */
+  #phd .yb .ax { font-size: 12px; fill: var(--ink3); }
+  #phd .yb .ybar { fill: var(--color-accent); }
+  #phd .yb .ybar:hover { fill: var(--color-accent-hover); }
+  #phd .yb .zero { fill: #c8c8c8; }
+  #phd .yb .band { fill: #f3f3f3; }
+  #phd .yb .mkl { stroke: var(--ink3); stroke-width: 1; stroke-dasharray: 2 3; }
+  #phd .yb .mk { font-size: 12px; fill: var(--ink2); }
+  #phd .yb .val { font-size: 12.5px; fill: var(--ink); font-weight: 600; }
+
+  /* 橫條 */
+  #phd .hb { display: grid; gap: 0.55rem; }
+  #phd .hrow { display: grid; grid-template-columns: 11rem 1fr 2.4rem; gap: 0.8rem; align-items: center; font-size: 0.93rem; }
+  #phd .hrow .hl.wide { font-size: 0.9rem; line-height: 1.45; }
+  #phd .hrow .ht { display: block; }
+  #phd .hbar { display: flex; gap: 2px; height: 1.15rem; min-width: 4px; }
+  #phd .hbar.one { background: #c9c9c9; border-radius: 0 4px 4px 0; }
+  #phd .hrow.focus .hbar.one { background: var(--color-accent); }
+  #phd .hrow.focus .hl, #phd .hrow.focus .hv { font-weight: 600; color: var(--color-accent); }
+  #phd .hbar i { display: block; height: 100%; }
+  #phd .hbar i:last-child { border-radius: 0 4px 4px 0; }
+  #phd .hv { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+  #phd .rd.r0 { background: var(--r0); } #phd .rd.r1 { background: var(--r1); } #phd .rd.r2 { background: var(--r2); }
+  #phd .rd.r3 { background: var(--r3); box-shadow: inset 0 0 0 1px #c4c4c4; }
+  #phd .rd.r4 { background: repeating-linear-gradient(135deg, #d9d9d9 0 2px, #fff 2px 5px); box-shadow: inset 0 0 0 1px #c4c4c4; }
+  @media (max-width: 640px) { #phd .hrow { grid-template-columns: 7.2rem 1fr 2rem; font-size: 0.86rem; } }
+
+  /* 熱度表 */
+  #phd table.heat { border-collapse: separate; border-spacing: 2px; font-size: 0.88rem; min-width: 760px; width: 100%; }
+  #phd table.heat th { font-weight: 500; text-align: left; padding: 0.35rem 0.5rem; color: var(--ink2); white-space: nowrap; }
+  #phd table.heat thead th { font-size: 0.8rem; vertical-align: bottom; white-space: normal; width: 4.6rem; line-height: 1.35; }
+  #phd table.heat thead th:first-child { width: auto; }
+  #phd table.heat .num { text-align: right; color: var(--ink3); font-variant-numeric: tabular-nums; }
+  #phd table.heat td.cell { text-align: center; padding: 0.5rem 0.2rem; border-radius: 4px; font-variant-numeric: tabular-nums;
+    background: color-mix(in oklab, var(--color-accent) calc(var(--s) * 220%), #f4f6f4); color: var(--ink); }
+  #phd table.heat td.cell.hot { color: #fff; }
+  #phd table.heat .focus { box-shadow: inset 0 0 0 2px var(--s2); }
+  #phd table.heat thead th.focus { box-shadow: none; color: var(--ink); font-weight: 600; border-bottom: 2px solid var(--s2); }
+
+  /* 兩段對照 */
+  #phd .pair { display: grid; gap: 0.7rem; }
+  #phd .prow { display: grid; grid-template-columns: 9.5rem 1fr; gap: 0.8rem; align-items: center; font-size: 0.93rem; }
+  #phd .prow.focus .pl { font-weight: 600; color: var(--color-accent); }
+  #phd .pb { line-height: 1.05; }
+  #phd .pb i { display: inline-block; height: 0.7rem; min-width: 2px; border-radius: 0 4px 4px 0; vertical-align: middle; margin: 1px 0; }
+  #phd .pb i.a { background: var(--s1); } #phd .pb i.b { background: var(--s2); }
+  #phd .pb em { font-style: normal; font-size: 0.8rem; color: var(--ink2); margin-left: 0.4rem; font-variant-numeric: tabular-nums; }
+  #phd .splits h4 { font-size: 0.9rem; color: var(--ink2); margin: 1rem 0 0.4rem; font-weight: 500; }
+  #phd .splits h4:first-child { margin-top: 0; }
+  #phd .split { display: grid; grid-template-columns: 7.5rem 1fr; gap: 0.8rem; align-items: center; font-size: 0.88rem; margin-top: 0.35rem; }
+  #phd .sb { display: flex; gap: 2px; }
+  #phd .sb i { font-style: normal; padding: 0.3rem 0.55rem; white-space: nowrap; overflow: hidden; min-width: 0; }
+  #phd .sb .s1 { background: var(--color-accent); color: #fff; border-radius: 4px 0 0 4px; }
+  #phd .sb .s2 { background: #e9e9e9; color: var(--ink); border-radius: 0 4px 4px 0; }
+
+  #phd .warn { border-left: 4px solid #b9770e; background: #fdf7ea; padding: 1rem 1.3rem; border-radius: 0 8px 8px 0; }
+  #phd .warn h3 { font-size: 1.05rem; font-weight: 600; color: #7d5109; }
+  #phd .warn ul { margin-top: 0.5rem; padding-left: 1.2rem; list-style: disc; font-size: 0.98rem; line-height: 1.85; color: #3d3d3d; }
+
+  /* 總覽 */
+  #phd .hero { border-top: 2px solid var(--ink); padding-top: 1.4rem; }
+  #phd .eyebrow { font-size: 0.78rem; letter-spacing: 0.2em; color: var(--color-accent); }
+  #phd .hero blockquote { margin-top: 0.8rem; font-family: var(--font-serif); font-size: clamp(1.45rem, 3.4vw, 2.1rem); line-height: 1.6; color: var(--ink); letter-spacing: 0.01em; }
+  #phd .hero .sub { margin-top: 0.8rem; font-size: 0.9rem; color: var(--ink3); }
+  #phd .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.8rem; margin-top: 2rem; }
+  @media (max-width: 720px) { #phd .tiles { grid-template-columns: repeat(2, 1fr); } }
+  #phd .tile { display: block; padding: 1rem 1.1rem 1.1rem; border: 1px solid var(--line); border-radius: 10px; text-decoration: none; color: inherit; }
+  #phd .tile:hover { border-color: var(--color-accent); }
+  #phd .tile b { display: block; font-family: var(--font-serif); font-size: 2.3rem; font-weight: 500; line-height: 1.1; color: var(--color-accent); font-variant-numeric: tabular-nums; }
+  #phd .tile b small { font-family: var(--font-sans); font-size: 0.9rem; margin-left: 0.25rem; color: var(--ink2); font-weight: 400; }
+  #phd .tile span { display: block; margin-top: 0.5rem; font-size: 0.88rem; line-height: 1.6; color: var(--ink2); }
+  #phd .ev { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.9rem; }
+  @media (max-width: 720px) { #phd .ev { grid-template-columns: 1fr; } }
+  #phd .evc { border-top: 3px solid var(--color-accent); padding-top: 0.7rem; }
+  #phd .evc h3 { font-family: var(--font-serif); font-size: 1.25rem; font-weight: 500; }
+  #phd .evc .lab { margin-top: 0.8rem; font-size: 0.74rem; letter-spacing: 0.14em; color: var(--ink3); }
+  #phd .evc p { font-size: 0.95rem; line-height: 1.75; color: var(--ink2); }
+  #phd .evc .found { color: var(--ink); font-weight: 500; }
+  #phd .evc .lim { margin-top: 0.8rem; font-size: 0.84rem; color: #7d5109; }
+  #phd .dl { margin-top: 1rem; }
+  #phd .dl li { display: grid; grid-template-columns: 4rem 4.4rem 1fr auto; gap: 0.8rem; align-items: baseline; padding: 0.7rem 0; border-bottom: 1px solid var(--line2); font-size: 1rem; }
+  #phd .dl .dd { font-family: var(--font-serif); font-size: 1.15rem; color: var(--ink); font-variant-numeric: tabular-nums; }
+  #phd .dl .dn { font-size: 0.82rem; padding-left: 0.6rem; border-left: 4px solid var(--s4); color: var(--ink2); }
+  #phd .dl .dn.l-0 { border-color: var(--s1); } #phd .dl .dn.l-1 { border-color: var(--s2); } #phd .dl .dn.l-2 { border-color: var(--s3); }
+  #phd .dl .dleft { font-size: 0.86rem; color: var(--ink3); white-space: nowrap; }
+  #phd .dl em.tent { font-style: normal; font-size: 0.74rem; margin-left: 0.5rem; padding: 0.05rem 0.4rem; border: 1px dashed var(--ink3); border-radius: 4px; color: var(--ink2); }
+  @media (max-width: 560px) { #phd .dl li { grid-template-columns: 3.4rem 1fr; } #phd .dl .dn, #phd .dl .dleft { grid-column: 2; } }
+
+  /* 研究設計 */
+  #phd .doc .stamp { font-size: 0.9rem; line-height: 2; color: var(--ink2); padding: 0.8rem 1rem; background: #fafafa; border-radius: 8px; }
+  #phd .doc .tag { display: inline-block; font-weight: 500; font-size: 0.74rem; padding: 0.05rem 0.5rem; border-radius: 999px; margin-left: 0.5rem; vertical-align: 2px; white-space: nowrap; }
+  #phd .doc .tag.me { background: var(--color-accent); color: #fff; }
+  #phd .doc .tag.xi { background: #fff; color: var(--ink2); border: 1px dashed var(--ink3); }
+  #phd .doc .tag.todo { background: #fdf2dc; color: #7d5109; }
+  #phd #tab-design > h2 { font-family: var(--font-serif); border-top: 2px solid var(--ink); padding-top: 1rem; margin-top: 3.2rem; }
+  #phd .chron { list-style: none !important; padding-left: 0 !important; border-left: 2px solid var(--line); margin-left: 0.4rem; }
+  #phd .chron li { position: relative; display: grid; grid-template-columns: 6.6rem 1fr; gap: 0.8rem; padding: 0.55rem 0 0.55rem 1.2rem; margin: 0 !important; }
+  #phd .chron li::before { content: ""; position: absolute; left: -7px; top: 1.05rem; width: 12px; height: 12px; border-radius: 50%; background: var(--color-accent); border: 2px solid #fff; }
+  #phd .chron li.unsure::before { background: #fff; border-color: var(--ink3); }
+  #phd .chron time { font-family: var(--font-serif); font-size: 1.02rem; color: var(--ink); font-variant-numeric: tabular-nums; }
+  #phd .chron p { margin: 0 !important; font-size: 0.97rem; line-height: 1.7; }
+  #phd .chron .src { font-size: 0.8rem; color: var(--ink3); }
+  #phd .chron a { color: var(--color-accent); text-decoration: underline; text-underline-offset: 3px; }
+  #phd .rq { display: grid; gap: 0; }
+  #phd .rqmain { font-family: var(--font-serif); font-size: 1.2rem; line-height: 1.7; padding: 1rem 1.2rem; background: var(--color-accent-soft); border: 1px solid var(--color-accent); border-radius: 10px 10px 0 0; text-align: center; }
+  #phd .rqsplit { display: grid; grid-template-columns: 1fr 1fr; }
+  #phd .rqsplit > div { padding: 1rem 1.2rem; border: 1px solid var(--line); border-top: 0; }
+  #phd .rqsplit > div:first-child { border-radius: 0 0 0 10px; border-right: 0; }
+  #phd .rqsplit > div:last-child { border-radius: 0 0 10px 0; }
+  #phd .rqsplit .strong { background: #fafcfa; box-shadow: inset 0 -4px 0 var(--color-accent); }
+  #phd .rqsplit span { font-size: 0.74rem; letter-spacing: 0.14em; color: var(--color-accent); }
+  #phd .rqsplit b { display: block; font-size: 1.12rem; font-weight: 600; margin-top: 0.2rem; }
+  #phd .rqsplit p { margin-top: 0.4rem !important; font-size: 0.9rem; line-height: 1.7; color: var(--ink2); }
+  @media (max-width: 560px) { #phd .rqsplit { grid-template-columns: 1fr; } #phd .rqsplit > div:first-child { border-right: 1px solid var(--line); border-radius: 0; } #phd .rqsplit > div:last-child { border-radius: 0 0 10px 10px; } }
+  #phd .bridge { display: grid; grid-template-columns: 1fr 1.15fr 1fr; gap: 0; align-items: stretch; }
+  @media (max-width: 720px) { #phd .bridge { grid-template-columns: 1fr; gap: 0.8rem; } }
+  #phd .bcol { border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.1rem; background: #fafafa; }
+  #phd .bcol .bsub { margin: 0 !important; font-size: 0.74rem; letter-spacing: 0.14em; color: var(--ink3); }
+  #phd .bcol h3 { margin-top: 0.2rem !important; font-size: 1.05rem; font-weight: 600; }
+  #phd .bcol ul { list-style: none !important; padding-left: 0 !important; margin-top: 0.6rem !important; }
+  #phd .bcol li { margin: 0 !important; padding: 0.3rem 0; border-top: 1px solid var(--line); font-size: 0.9rem; color: var(--ink2); }
+  #phd .bmid { display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 0.6rem 0; text-align: center; }
+  #phd .bmid .gap { margin: 0 !important; font-size: 0.84rem; color: #a93226; }
+  #phd .bmid .span { display: flex; align-items: center; width: 100%; margin-top: 0.7rem; }
+  #phd .bmid .span span { flex: none; font-size: 0.86rem; font-weight: 600; color: #fff; background: var(--color-accent); padding: 0.45rem 0.6rem; border-radius: 6px; line-height: 1.4; max-width: 44%; }
+  #phd .bmid .span i { flex: 1; height: 4px; background: var(--color-accent); }
+  #phd .bmid .me { margin-top: 0.6rem !important; font-size: 0.78rem; letter-spacing: 0.2em; color: var(--color-accent); }
+
+  /* 書目 */
+  #phd .filters { margin-top: 1.4rem; }
+  #phd .filters input { width: 100%; max-width: 26rem; padding: 0.65rem 0.9rem; font-size: 1rem; border: 1px solid #d4d4d4; border-radius: 8px; }
+  #phd .chips { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.8rem; }
+  #phd .chip { font-size: 0.88rem; padding: 0.3rem 0.8rem; border: 1px solid #d4d4d4; border-radius: 999px; background: #fff; color: var(--ink2); cursor: pointer; }
+  #phd .chip small { color: var(--ink3); margin-left: 0.15rem; }
+  #phd .chip.on { background: var(--color-accent); border-color: var(--color-accent); color: #fff; }
+  #phd .chip.on small { color: #d6e5dc; }
+  #phd ol.refs { margin-top: 1rem; }
+  #phd ol.refs li { display: grid; grid-template-columns: 0.9rem 1fr; gap: 0.9rem; padding: 0.95rem 0; border-bottom: 1px solid var(--line2); }
+  #phd .rdot { width: 0.8rem; height: 0.8rem; border-radius: 50%; margin-top: 0.5rem; }
+  #phd .cite { font-size: 1.02rem; line-height: 1.8; color: var(--ink); padding-left: 2em; text-indent: -2em; }
+  #phd .cite a { color: var(--color-accent); text-decoration: underline; text-underline-offset: 3px; word-break: break-all; }
+  #phd .rmeta { margin-top: 0.3rem; display: flex; flex-wrap: wrap; gap: 0.35rem; font-size: 0.78rem; }
+  #phd .rmeta span { padding: 0.05rem 0.5rem; border-radius: 4px; background: #f4f4f4; color: var(--ink2); }
+  #phd .rmeta .un { background: #fdf2dc; color: #7d5109; }
+  #phd .ruse, #phd .rcau { margin-top: 0.3rem; font-size: 0.9rem; line-height: 1.7; color: var(--ink2); }
+  #phd .rcau { color: #7d5109; }
+
+  /* 日誌 */
+  #phd .jlist { margin-top: 1.6rem; }
+  #phd .jlist li { border-bottom: 1px solid var(--line2); padding: 1.5rem 0; }
+  #phd a.item .no, #phd .ehead .no { font-size: 0.74rem; letter-spacing: 0.16em; color: var(--color-accent); }
+  #phd a.item .tags em { font-style: normal; font-size: 0.76rem; color: var(--ink2); background: #f4f4f4; border-radius: 4px; padding: 0.05rem 0.45rem; margin-right: 0.3rem; }
+  #phd a.item .tags { display: block; margin-top: 0.3rem; }
+  #phd .ehead { border-top: 2px solid var(--ink); border-bottom: 1px solid var(--line); padding: 1rem 0 1.1rem; margin-top: 1rem; }
+  #phd .ehead h2 { margin-top: 0.3rem !important; font-family: var(--font-serif); font-size: 1.7rem; }
+  #phd .ehead dl { display: flex; flex-wrap: wrap; gap: 0.4rem 2.2rem; margin-top: 0.8rem; font-size: 0.9rem; }
+  #phd .ehead dl div { display: flex; gap: 0.7rem; }
+  #phd .ehead dt { color: var(--ink3); } #phd .ehead dd { color: var(--ink); }
+  #phd .enav { display: flex; justify-content: space-between; gap: 1rem; margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--line); font-size: 0.9rem; }
+  #phd .enav a, #phd .doc .back a { color: var(--color-accent); }
+  #phd details.more { margin-top: 1rem; }
+  #phd details.more summary { cursor: pointer; font-size: 0.92rem; color: var(--color-accent); }
+  #phd details.more ol { margin-top: 0.8rem; }
 </style>
