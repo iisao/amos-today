@@ -13,7 +13,7 @@ import {
   verifySession,
 } from "../src/lib/money/auth";
 import { evaluateGuard } from "../src/lib/money/guard";
-import { MemoryKv, commitState, getKv, importState, readState, snapshotKey, snapshotKeyFor } from "../src/lib/money/redis";
+import { MemoryKv, MoneyConflict, commitState, getKv, importState, readState, snapshotKey, snapshotKeyFor } from "../src/lib/money/redis";
 import { buildAskPrompt } from "../src/lib/money/prompt";
 import { taipeiDate } from "../src/lib/money/format";
 import {
@@ -187,15 +187,33 @@ const imported = emptyMoneyState(new Date("2026-12-13T04:00:00.000Z"));
 imported.rules.monthlyLivingCap = 7;
 const savedImport = await importState(imported);
 check(savedImport.rules.monthlyLivingCap === 7, "import stores the new state");
-const store = getKv();
-const snapshot = store ? await store.get(snapshotKey()) : null;
-const snapshotCap =
-  snapshot && typeof snapshot === "object" && "rules" in snapshot
-    ? (snapshot as MoneyState).rules.monthlyLivingCap
-    : null;
-check(snapshotCap === 42, "import writes the previous state to the daily snapshot first");
 const live = await readState();
 check(live?.rules.monthlyLivingCap === 7, "the live key is the imported state");
+
+// The document an import replaced must survive later saves on the same day.
+const store = getKv() as MemoryKv;
+const capOf = (raw: unknown): number | null =>
+  raw && typeof raw === "object" && "rules" in raw ? (raw as MoneyState).rules.monthlyLivingCap : null;
+const backupKeys = () => store.keys().filter((key) => key.startsWith("amos:money:preimport:"));
+check(backupKeys().length === 1, "import keeps exactly one pre-import backup");
+const afterEdit = await commitState({ ...savedImport, rules: { ...savedImport.rules, monthlyLivingCap: 8 } });
+const afterEditBackups = await Promise.all(backupKeys().map((key) => store.get(key)));
+check(afterEditBackups.length === 1 && capOf(afterEditBackups[0]) === 42, "a later save does not overwrite the pre-import backup");
+check(capOf(await store.get(snapshotKey())) === 8, "the daily snapshot follows the latest save");
+
+// Two devices: the second save from a stale version is refused, not merged over.
+const deviceA = await commitState({ ...afterEdit, rules: { ...afterEdit.rules, monthlyLivingCap: 100 } }, afterEdit.updatedAt);
+check(deviceA.updatedAt !== afterEdit.updatedAt, "every save gets a new version stamp");
+let refused = false;
+try {
+  await commitState({ ...afterEdit, rules: { ...afterEdit.rules, monthlyLivingCap: 200 } }, afterEdit.updatedAt);
+} catch (error) {
+  refused = error instanceof MoneyConflict;
+}
+check(refused, "a save based on a stale version is refused");
+check((await readState())?.rules.monthlyLivingCap === 100, "the refused save leaves the other device's data intact");
+const deviceARetry = await commitState({ ...deviceA, rules: { ...deviceA.rules, monthlyLivingCap: 300 } }, deviceA.updatedAt);
+check(deviceARetry.rules.monthlyLivingCap === 300, "a save based on the current version goes through");
 
 function guardInput() {
   return {

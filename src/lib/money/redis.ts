@@ -16,6 +16,34 @@ export function snapshotKey(date = new Date()): string {
   return snapshotKeyFor(taipeiDate(date));
 }
 
+/** Backup of the document that an import replaced. One key per import, never overwritten. */
+export function preImportKey(date = new Date()): string {
+  return `amos:money:preimport:${date.toISOString()}`;
+}
+
+/** The stored document changed since the caller last read it. */
+export class MoneyConflict extends Error {
+  constructor() {
+    super("money state changed");
+    this.name = "MoneyConflict";
+  }
+}
+
+function stampOf(raw: unknown): string {
+  if (raw && typeof raw === "object" && "updatedAt" in raw) {
+    const value = (raw as { updatedAt?: unknown }).updatedAt;
+    if (typeof value === "string") return value;
+  }
+  return "";
+}
+
+/** A new updatedAt that always differs from the previous one, so it can serve as a version. */
+function nextStamp(previous: string): string {
+  const now = new Date();
+  if (now.toISOString() !== previous) return now.toISOString();
+  return new Date(now.getTime() + 1).toISOString();
+}
+
 export class MoneyUnavailable extends Error {
   constructor() {
     super("money store unavailable");
@@ -28,6 +56,11 @@ type Slot = { value: unknown; expiresAt?: number };
 /** Process-local store for `astro dev` only. Production builds run with NODE_ENV=production. */
 export class MemoryKv implements Kv {
   private map = new Map<string, Slot>();
+
+  /** Test helper. Not part of the Kv interface. */
+  keys(): string[] {
+    return [...this.map.keys()];
+  }
 
   private live(key: string): Slot | undefined {
     const slot = this.map.get(key);
@@ -133,21 +166,30 @@ export async function readState(): Promise<MoneyState | null> {
   return parseMoneyState(raw);
 }
 
-export async function commitState(state: MoneyState): Promise<MoneyState> {
+/**
+ * Saves the document. With `expectedStamp`, the save is refused when the stored
+ * document's updatedAt differs, which means another device saved in between.
+ */
+export async function commitState(state: MoneyState, expectedStamp?: string): Promise<MoneyState> {
   const kv = requireKv();
-  const next: MoneyState = { ...state, updatedAt: new Date().toISOString() };
+  const previous = stampOf(await kv.get(STATE_KEY));
+  if (expectedStamp !== undefined && expectedStamp !== previous) throw new MoneyConflict();
+  const next: MoneyState = { ...state, updatedAt: nextStamp(previous) };
   await kv.set(STATE_KEY, next);
   await kv.set(snapshotKey(), next);
   return next;
 }
 
-/** Writes the previous document to today's snapshot before replacing the live key. */
+/**
+ * Replaces the live document. The document it replaces is first copied to its own
+ * pre-import key, which later saves never touch.
+ */
 export async function importState(state: MoneyState): Promise<MoneyState> {
   const kv = requireKv();
   const previous = await kv.get(STATE_KEY);
-  const next: MoneyState = { ...state, updatedAt: new Date().toISOString() };
-  if (previous != null) await kv.set(snapshotKey(), previous);
-  else await kv.set(snapshotKey(), next);
+  if (previous != null) await kv.set(preImportKey(), previous);
+  const next: MoneyState = { ...state, updatedAt: nextStamp(stampOf(previous)) };
   await kv.set(STATE_KEY, next);
+  await kv.set(snapshotKey(), next);
   return next;
 }
