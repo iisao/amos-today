@@ -1,0 +1,712 @@
+---
+export const prerender = false;
+
+import "../styles/global.css";
+import { isMoneyAuthed } from "../lib/money/session";
+
+const authed = await isMoneyAuthed(Astro.request);
+Astro.response.headers.set("Cache-Control", "no-store, private");
+Astro.response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+Astro.response.headers.set("Vary", "Cookie");
+
+const title = authed ? "支出把關" : "登入";
+const pageTitle = `${title}｜amos.today`;
+---
+
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow, noarchive" />
+    <meta name="referrer" content="no-referrer" />
+    <title>{pageTitle}</title>
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans+TC:wght@400;500&family=Noto+Serif+TC:wght@500;700&display=swap"
+      rel="stylesheet"
+      referrerpolicy="no-referrer"
+    />
+    <style is:global>
+      .m-btn,
+      .m-field,
+      .m-tab {
+        font: inherit;
+      }
+      .m-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 0;
+        border-radius: 0.375rem;
+        padding: 0.7rem 1rem;
+        font-size: 0.9375rem;
+        line-height: 1.3;
+        cursor: pointer;
+        text-decoration: none;
+      }
+      .m-btn:disabled {
+        opacity: 0.55;
+        cursor: progress;
+      }
+      .m-btn-primary {
+        background: #1a4d3a;
+        color: #fff;
+      }
+      .m-btn-primary:hover {
+        background: #2d6e54;
+      }
+      .m-btn-ghost {
+        background: #fff;
+        color: #171717;
+        box-shadow: inset 0 0 0 1px #d4d4d4;
+      }
+      .m-btn-ghost:hover {
+        box-shadow: inset 0 0 0 1px #1a4d3a;
+        color: #1a4d3a;
+      }
+      .m-btn-danger {
+        background: #fff;
+        color: #991b1b;
+        box-shadow: inset 0 0 0 1px #fecaca;
+      }
+      .m-field {
+        width: 100%;
+        border: 1px solid #e5e5e5;
+        border-radius: 0.375rem;
+        padding: 0.55rem 0.75rem;
+        font-size: 1rem;
+        line-height: 1.5;
+        background: #fff;
+        color: #171717;
+      }
+      .m-field:focus {
+        outline: 2px solid #1a4d3a;
+        outline-offset: 1px;
+        border-color: #1a4d3a;
+      }
+      .m-label {
+        display: block;
+        margin-bottom: 0.35rem;
+        font-size: 0.8125rem;
+        color: #737373;
+      }
+      .m-stack {
+        display: grid;
+        gap: 0.35rem;
+      }
+      .m-card {
+        border: 1px solid #e5e5e5;
+        border-radius: 0.75rem;
+        padding: 0.9rem 1rem;
+        display: grid;
+        gap: 0.75rem;
+      }
+      .m-card.is-done {
+        opacity: 0.58;
+      }
+      .m-split,
+      .m-line {
+        display: grid;
+        gap: 0.75rem;
+      }
+      .m-actions,
+      .m-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      .m-tabs {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        border-bottom: 1px solid #e5e5e5;
+      }
+      .m-tab {
+        flex: 0 0 auto;
+        border: 0;
+        border-bottom: 2px solid transparent;
+        background: transparent;
+        padding: 0.8rem 0.85rem;
+        color: #737373;
+        cursor: pointer;
+      }
+      .m-tab[aria-selected="true"] {
+        color: #1a4d3a;
+        border-bottom-color: #1a4d3a;
+      }
+      .m-muted {
+        color: #737373;
+        font-size: 0.875rem;
+        line-height: 1.6;
+      }
+      .m-sum {
+        font-family: "Noto Serif TC", serif;
+        font-size: 1.65rem;
+        line-height: 1.2;
+      }
+      .m-badge {
+        display: inline-block;
+        max-width: 100%;
+        border-radius: 0.75rem;
+        padding: 0.4rem 0.8rem;
+        font-size: 0.875rem;
+        line-height: 1.5;
+      }
+      .m-badge.green {
+        background: #ecfdf3;
+        color: #14532d;
+      }
+      .m-badge.yellow {
+        background: #fffbeb;
+        color: #78350f;
+      }
+      .m-badge.red {
+        background: #fef2f2;
+        color: #991b1b;
+      }
+      .m-bar {
+        height: 0.5rem;
+        border-radius: 999px;
+        background: #f5f5f5;
+        overflow: hidden;
+      }
+      .m-bar > span {
+        display: block;
+        height: 100%;
+        width: 0;
+        background: #1a4d3a;
+      }
+      .m-bar[data-light="yellow"] > span,
+      .m-bar.is-warn > span {
+        background: #d97706;
+      }
+      .m-bar[data-light="red"] > span,
+      .m-bar.is-over > span {
+        background: #dc2626;
+      }
+      .m-toast {
+        position: fixed;
+        left: 50%;
+        bottom: 1.25rem;
+        transform: translateX(-50%);
+        background: #171717;
+        color: #fff;
+        padding: 0.7rem 1rem;
+        border-radius: 999px;
+        font-size: 0.875rem;
+        z-index: 30;
+        max-width: calc(100% - 2rem);
+      }
+      .m-check {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+        font-size: 0.875rem;
+        min-height: 2.4rem;
+      }
+      .m-check input {
+        width: 1.05rem;
+        height: 1.05rem;
+        accent-color: #1a4d3a;
+      }
+      @media (min-width: 640px) {
+        .m-split {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .m-line {
+          grid-template-columns: 1.1fr 0.9fr auto 1fr auto;
+          align-items: end;
+        }
+      }
+    </style>
+  </head>
+  <body class="min-h-screen bg-white text-neutral-900">
+    {
+      authed ? (
+        <div id="money-app" class="mx-auto max-w-5xl px-4 sm:px-6 pt-8 pb-28">
+          <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <a href="/" class="text-sm text-neutral-500 no-underline hover:text-neutral-900">
+                amos.today
+              </a>
+              <h1 class="mt-3 text-3xl sm:text-4xl font-medium tracking-tight">支出把關</h1>
+            </div>
+            <div class="flex flex-col gap-2 sm:items-end">
+              <p id="updated" class="text-sm text-neutral-500">
+                讀取中
+              </p>
+              <p id="save-status" class="text-xs text-neutral-400" aria-live="polite" />
+              <div class="flex flex-wrap gap-2">
+                <button id="export" class="m-btn m-btn-ghost" type="button">
+                  匯出 JSON 備份
+                </button>
+                <button id="import" class="m-btn m-btn-ghost" type="button">
+                  匯入 JSON
+                </button>
+                <input id="import-file" class="sr-only" type="file" accept="application/json,.json" />
+                <button id="logout" class="m-btn m-btn-ghost" type="button">
+                  登出
+                </button>
+              </div>
+            </div>
+          </header>
+
+          <section class="mt-10 border border-neutral-200 rounded-xl p-4 sm:p-6">
+            <h2 class="text-2xl font-medium tracking-tight">準備花錢／問胖子把關</h2>
+            <p class="mt-2 m-muted">先看這筆會不會吃掉本月生活費，再決定要問胖子，或直接入帳。</p>
+            <form id="guard-form" class="mt-6 grid gap-4 sm:grid-cols-2" autocomplete="off">
+              <label>
+                <span class="m-label">金額（NTD）</span>
+                <input id="amount" class="m-field" inputmode="decimal" autocomplete="off" />
+              </label>
+              <label>
+                <span class="m-label">項目名稱</span>
+                <input id="title" class="m-field" maxlength="80" autocomplete="off" />
+              </label>
+              <label>
+                <span class="m-label">類別</span>
+                <select id="category" class="m-field">
+                  <option value="living">生活費</option>
+                  <option value="reimbursement">公司代墊</option>
+                  <option value="subscription">訂閱或分期</option>
+                  <option value="social">社交聚餐</option>
+                  <option value="fixed">固定帳單</option>
+                </select>
+              </label>
+              <label>
+                <span class="m-label">付款工具</span>
+                <select id="method" class="m-field">
+                  <option value="cash_transfer">現金或轉帳</option>
+                  <option value="ctbc_card">中信卡</option>
+                  <option value="esun_card">玉山卡</option>
+                  <option value="company_card">公司卡</option>
+                  <option value="other">其他</option>
+                </select>
+              </label>
+              <label class="sm:col-span-2">
+                <span class="m-label">備註</span>
+                <input id="note" class="m-field" maxlength="500" autocomplete="off" />
+              </label>
+            </form>
+
+            <div class="mt-6 rounded-lg bg-neutral-50 px-4 py-4">
+              <div class="flex items-end justify-between gap-3">
+                <p class="m-label mb-0">本月剩餘生活費</p>
+                <p id="sim-remaining" class="m-sum">
+                  NT$0
+                </p>
+              </div>
+              <div id="sim-bar" class="m-bar mt-3" data-light="green">
+                <span />
+              </div>
+              <p id="sim-meta" class="mt-2 m-muted" />
+              <p id="sim-light" class="m-badge green mt-4" aria-live="polite">
+                綠燈（預算內、免把關）
+              </p>
+              <ul id="sim-reasons" class="mt-2 list-disc pl-5 text-sm text-neutral-600" />
+              <p id="sim-hint" class="mt-2 m-muted" hidden />
+            </div>
+
+            <div class="mt-5 flex flex-col sm:flex-row gap-2">
+              <button id="ask" class="m-btn m-btn-primary" type="button">
+                複製問胖子（轉 Doris 把關）並暫存
+              </button>
+              <button id="record" class="m-btn m-btn-ghost" type="button">
+                直接記帳入帳
+              </button>
+            </div>
+          </section>
+
+          <div class="m-tabs mt-12" role="tablist" aria-label="帳務分頁">
+            <button class="m-tab" type="button" role="tab" data-tab="overview" aria-selected="true">
+              總覽與缺口
+            </button>
+            <button class="m-tab" type="button" role="tab" data-tab="cards" aria-selected="false">
+              信用卡與清債
+            </button>
+            <button class="m-tab" type="button" role="tab" data-tab="loans" aria-selected="false">
+              貸款與固定支
+            </button>
+            <button class="m-tab" type="button" role="tab" data-tab="savings" aria-selected="false">
+              存錢與代墊
+            </button>
+            <button class="m-tab" type="button" role="tab" data-tab="records" aria-selected="false">
+              把關與消費紀錄
+            </button>
+          </div>
+
+          <section data-panel="overview" class="py-8" role="tabpanel">
+            <h2 class="text-xl font-medium">總覽與缺口</h2>
+            <p class="mt-2 m-muted">本月生活費餘額、強制儲蓄，以及還沒付完的固定缺口。</p>
+            <div class="mt-6 grid gap-4 sm:grid-cols-2">
+              <label>
+                <span class="m-label">預算月份</span>
+                <input id="month" class="m-field" type="month" data-list="current" data-field="month" />
+              </label>
+              <label>
+                <span class="m-label">方案名稱</span>
+                <input id="plan-name" class="m-field" maxlength="40" data-list="rules" data-field="planName" />
+              </label>
+              <label>
+                <span class="m-label">本月生活費上限</span>
+                <input id="cap" class="m-field" inputmode="decimal" data-list="rules" data-field="monthlyLivingCap" />
+              </label>
+              <label>
+                <span class="m-label">本月已用生活費</span>
+                <input id="spent" class="m-field" inputmode="decimal" data-list="current" data-field="livingSpent" />
+              </label>
+              <label>
+                <span class="m-label">把關門檻</span>
+                <input id="threshold" class="m-field" inputmode="decimal" data-list="rules" data-field="guardThreshold" />
+              </label>
+              <label>
+                <span class="m-label">每月強制儲蓄目標</span>
+                <input id="save-target" class="m-field" inputmode="decimal" data-list="rules" data-field="monthlySavingsTarget" />
+              </label>
+              <label>
+                <span class="m-label">本月實際存入</span>
+                <input id="save-actual" class="m-field" inputmode="decimal" data-list="current" data-field="savingsActual" />
+              </label>
+              <div class="flex items-end">
+                <button id="mark-saved" class="m-btn m-btn-primary w-full sm:w-auto" type="button">
+                  標記已存
+                </button>
+              </div>
+            </div>
+            <div class="mt-6 grid gap-6 sm:grid-cols-2">
+              <div>
+                <p class="m-label">本月生活費餘額</p>
+                <p id="month-remaining" class="m-sum">
+                  NT$0
+                </p>
+                <div id="month-bar" class="m-bar mt-3">
+                  <span />
+                </div>
+                <p id="month-meta" class="mt-2 m-muted" />
+              </div>
+              <div>
+                <p class="m-label">本月強制儲蓄</p>
+                <div id="save-bar" class="m-bar mt-3">
+                  <span />
+                </div>
+                <p id="save-meta" class="mt-2 m-muted" />
+              </div>
+            </div>
+            <h3 class="mt-10 text-lg font-medium">本月固定缺口</h3>
+            <p class="mt-2 m-muted">
+              待付合計 <strong id="gap-total" class="font-medium text-neutral-900">NT$0</strong>
+            </p>
+            <p id="gap-empty" class="mt-4 m-muted">
+              還沒有缺口。新增一筆之後，待付金額會自動加總。
+            </p>
+            <div id="gap-list" class="mt-4 grid gap-3" />
+            <form id="gap-add" class="mt-4 grid gap-3 sm:grid-cols-2" autocomplete="off">
+              <label>
+                <span class="m-label">名稱</span>
+                <input name="label" class="m-field" maxlength="80" required />
+              </label>
+              <label>
+                <span class="m-label">金額</span>
+                <input name="amount" class="m-field" inputmode="decimal" required />
+              </label>
+              <label>
+                <span class="m-label">到期日</span>
+                <input name="due" class="m-field" type="date" />
+              </label>
+              <label>
+                <span class="m-label">分類</span>
+                <input name="category" class="m-field" maxlength="40" />
+              </label>
+              <label class="sm:col-span-2">
+                <span class="m-label">備註</span>
+                <input name="note" class="m-field" maxlength="500" />
+              </label>
+              <div>
+                <button class="m-btn m-btn-primary" type="submit">
+                  新增缺口
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <section data-panel="cards" class="py-8" role="tabpanel" hidden>
+            <h2 class="text-xl font-medium">信用卡與清債</h2>
+            <p class="mt-2 m-muted">各卡餘額可直接改。勾選已還期數後，下面會留下進度。</p>
+            <p class="mt-4 m-label" id="plan-heading">
+              還款進度
+            </p>
+            <p class="m-muted">
+              剩餘總卡債 <strong id="card-total" class="font-medium text-neutral-900">NT$0</strong>
+            </p>
+            <p id="card-empty" class="mt-4 m-muted">
+              還沒有信用卡。
+            </p>
+            <div id="card-list" class="mt-4 grid gap-4" />
+            <form id="card-add" class="mt-4 grid gap-3 sm:grid-cols-2" autocomplete="off">
+              <label>
+                <span class="m-label">銀行</span>
+                <input name="bank" class="m-field" maxlength="40" required />
+              </label>
+              <label>
+                <span class="m-label">目前餘額</span>
+                <input name="balance" class="m-field" inputmode="decimal" required />
+              </label>
+              <div>
+                <button class="m-btn m-btn-primary" type="submit">
+                  新增信用卡
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <section data-panel="loans" class="py-8" role="tabpanel" hidden>
+            <h2 class="text-xl font-medium">貸款與固定支</h2>
+            <p class="mt-2 m-muted">信貸餘額、扣款日，以及每月固定支出。</p>
+            <h3 class="mt-8 text-lg font-medium">貸款</h3>
+            <p id="loan-empty" class="mt-4 m-muted">
+              還沒有貸款。
+            </p>
+            <div id="loan-list" class="mt-4 grid gap-3" />
+            <form id="loan-add" class="mt-4 grid gap-3 sm:grid-cols-2" autocomplete="off">
+              <label>
+                <span class="m-label">銀行</span>
+                <input name="bank" class="m-field" maxlength="40" required />
+              </label>
+              <label>
+                <span class="m-label">名稱</span>
+                <input name="name" class="m-field" maxlength="80" required />
+              </label>
+              <label>
+                <span class="m-label">剩餘餘額</span>
+                <input name="remaining" class="m-field" inputmode="decimal" required />
+              </label>
+              <label>
+                <span class="m-label">每月扣款</span>
+                <input name="monthly" class="m-field" inputmode="decimal" required />
+              </label>
+              <label>
+                <span class="m-label">扣款日</span>
+                <input name="day" class="m-field" inputmode="numeric" required />
+              </label>
+              <label>
+                <span class="m-label">備註</span>
+                <input name="note" class="m-field" maxlength="500" />
+              </label>
+              <div>
+                <button class="m-btn m-btn-primary" type="submit">
+                  新增貸款
+                </button>
+              </div>
+            </form>
+            <h3 class="mt-10 text-lg font-medium">固定月支</h3>
+            <p id="fixed-empty" class="mt-4 m-muted">
+              還沒有固定月支。
+            </p>
+            <div id="fixed-list" class="mt-4 grid gap-3" />
+            <form id="fixed-add" class="mt-4 grid gap-3 sm:grid-cols-2" autocomplete="off">
+              <label>
+                <span class="m-label">名稱</span>
+                <input name="label" class="m-field" maxlength="80" required />
+              </label>
+              <label>
+                <span class="m-label">金額</span>
+                <input name="amount" class="m-field" inputmode="decimal" required />
+              </label>
+              <label>
+                <span class="m-label">每月幾號</span>
+                <input name="day" class="m-field" inputmode="numeric" />
+              </label>
+              <label>
+                <span class="m-label">備註</span>
+                <input name="note" class="m-field" maxlength="500" />
+              </label>
+              <div>
+                <button class="m-btn m-btn-primary" type="submit">
+                  新增固定月支
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <section data-panel="savings" class="py-8" role="tabpanel" hidden>
+            <h2 class="text-xl font-medium">存錢與代墊</h2>
+            <p class="mt-2 m-muted">子帳戶的儲蓄紀錄、公司代墊歸墊，以及訂閱改綁公司卡。</p>
+            <h3 class="mt-8 text-lg font-medium">儲蓄紀錄</h3>
+            <p id="history-empty" class="mt-4 m-muted">
+              還沒有儲蓄紀錄。
+            </p>
+            <div id="history-list" class="mt-4 grid gap-3" />
+            <form id="history-add" class="mt-4 grid gap-3 sm:grid-cols-2" autocomplete="off">
+              <label>
+                <span class="m-label">月份</span>
+                <input name="month" class="m-field" type="month" required />
+              </label>
+              <label>
+                <span class="m-label">目標</span>
+                <input name="target" class="m-field" inputmode="decimal" required />
+              </label>
+              <label>
+                <span class="m-label">實際存入</span>
+                <input name="actual" class="m-field" inputmode="decimal" required />
+              </label>
+              <label>
+                <span class="m-label">備註</span>
+                <input name="note" class="m-field" maxlength="500" />
+              </label>
+              <div>
+                <button class="m-btn m-btn-primary" type="submit">
+                  新增月份
+                </button>
+              </div>
+            </form>
+            <h3 class="mt-10 text-lg font-medium">公司代墊歸墊</h3>
+            <p id="reimburse-empty" class="mt-4 m-muted">
+              還沒有代墊。
+            </p>
+            <div id="reimburse-list" class="mt-4 grid gap-3" />
+            <form id="reimburse-add" class="mt-4 grid gap-3 sm:grid-cols-2" autocomplete="off">
+              <label>
+                <span class="m-label">名稱</span>
+                <input name="label" class="m-field" maxlength="80" required />
+              </label>
+              <label>
+                <span class="m-label">金額</span>
+                <input name="amount" class="m-field" inputmode="decimal" required />
+              </label>
+              <label>
+                <span class="m-label">預計歸墊日</span>
+                <input name="expected" class="m-field" type="date" />
+              </label>
+              <label>
+                <span class="m-label">備註</span>
+                <input name="note" class="m-field" maxlength="500" />
+              </label>
+              <div>
+                <button class="m-btn m-btn-primary" type="submit">
+                  新增代墊
+                </button>
+              </div>
+            </form>
+            <h3 class="mt-10 text-lg font-medium">公司 AI／雲端訂閱改綁公司卡</h3>
+            <p id="sub-empty" class="mt-4 m-muted">
+              還沒有訂閱項目。
+            </p>
+            <div id="sub-list" class="mt-4 grid gap-3" />
+            <form id="sub-add" class="mt-4 grid gap-3 sm:grid-cols-2" autocomplete="off">
+              <label>
+                <span class="m-label">服務</span>
+                <input name="service" class="m-field" maxlength="80" required />
+              </label>
+              <label>
+                <span class="m-label">每月金額</span>
+                <input name="amount" class="m-field" inputmode="decimal" required />
+              </label>
+              <label>
+                <span class="m-label">幣別</span>
+                <input name="currency" class="m-field" maxlength="12" value="TWD" required />
+              </label>
+              <label>
+                <span class="m-label">目標完成日</span>
+                <input name="target" class="m-field" type="date" />
+              </label>
+              <label class="sm:col-span-2">
+                <span class="m-label">備註</span>
+                <input name="note" class="m-field" maxlength="500" />
+              </label>
+              <div>
+                <button class="m-btn m-btn-primary" type="submit">
+                  新增訂閱
+                </button>
+              </div>
+            </form>
+          </section>
+
+          <section data-panel="records" class="py-8" role="tabpanel" hidden>
+            <h2 class="text-xl font-medium">把關與消費紀錄</h2>
+            <p class="mt-2 m-muted">待把關的項目可以改 Doris 的燈號、寫備註，或改成已入帳、放棄不買。</p>
+            <h3 class="mt-8 text-lg font-medium">待把關（已問胖子）</h3>
+            <p id="planned-empty" class="mt-4 m-muted">
+              沒有待把關的項目。
+            </p>
+            <div id="planned-list" class="mt-4 grid gap-3" />
+            <h3 class="mt-10 text-lg font-medium">已入帳</h3>
+            <p id="recorded-empty" class="mt-4 m-muted">
+              還沒有入帳紀錄。
+            </p>
+            <div id="recorded-list" class="mt-4 grid gap-3" />
+            <h3 class="mt-10 text-lg font-medium">已放棄</h3>
+            <p id="rejected-empty" class="mt-4 m-muted">
+              沒有已放棄的項目。
+            </p>
+            <div id="rejected-list" class="mt-4 grid gap-3" />
+          </section>
+
+          <p id="toast" class="m-toast" role="status" hidden />
+          <script>
+            import { startMoneyApp } from "../lib/money/app";
+            const root = document.getElementById("money-app");
+            if (root) startMoneyApp(root);
+          </script>
+        </div>
+      ) : (
+        <main class="mx-auto max-w-md px-6 pt-24 pb-24">
+          <a href="/" class="text-sm text-neutral-500 no-underline hover:text-neutral-900">
+            amos.today
+          </a>
+          <h1 class="mt-8 text-3xl font-medium tracking-tight">登入</h1>
+          <form id="login-form" class="mt-8" autocomplete="off">
+            <label for="password" class="m-label">
+              密碼
+            </label>
+            <input id="password" class="m-field" type="password" autocomplete="current-password" required />
+            <button class="m-btn m-btn-primary mt-4" type="submit">
+              進入
+            </button>
+            <p id="login-msg" class="mt-4 text-sm text-red-700" role="status" />
+          </form>
+          <script>
+            const form = document.getElementById("login-form");
+            const message = document.getElementById("login-msg");
+            const password = document.getElementById("password");
+            if (form instanceof HTMLFormElement && password instanceof HTMLInputElement && message) {
+              form.addEventListener("submit", async (event) => {
+                event.preventDefault();
+                const button = form.querySelector("button");
+                if (button instanceof HTMLButtonElement) button.disabled = true;
+                message.textContent = "";
+                try {
+                  const response = await fetch("/api/money/login", {
+                    method: "POST",
+                    headers: { "content-type": "application/json" },
+                    body: JSON.stringify({ password: password.value }),
+                  });
+                  const data = (await response.json().catch(() => null)) as {
+                    error?: unknown;
+                    retryAfter?: unknown;
+                  } | null;
+                  if (response.ok) {
+                    location.reload();
+                    return;
+                  }
+                  const base = data && typeof data.error === "string" ? data.error : "登入失敗。";
+                  const wait =
+                    response.status === 429 && data && typeof data.retryAfter === "number"
+                      ? `（約 ${data.retryAfter} 秒後可再試。）`
+                      : "";
+                  message.textContent = `${base}${wait}`;
+                } catch {
+                  message.textContent = "登入失敗。";
+                } finally {
+                  if (button instanceof HTMLButtonElement) button.disabled = false;
+                }
+              });
+            }
+          </script>
+        </main>
+      )
+    }
+  </body>
+</html>
