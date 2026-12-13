@@ -1,4 +1,5 @@
 import { evaluateGuard } from "./guard";
+import { renderDashboard } from "./dashboard";
 import { CATEGORY_LABEL, METHOD_LABEL } from "./labels";
 import { amountInputValue, formatTaipeiStamp, formatTwd, roundMoney } from "./format";
 import { buildAskPrompt } from "./prompt";
@@ -212,6 +213,8 @@ function syncBoundInputs(): void {
 
 function updateDerived(): void {
   if (!state) return;
+  const dash = root.querySelector("#dash");
+  if (dash instanceof HTMLElement) renderDashboard(dash, state);
   const cap = state.rules.monthlyLivingCap;
   const spent = state.currentMonth.livingSpent;
   const remaining = roundMoney(cap - spent);
@@ -1104,6 +1107,19 @@ async function patchExpense(body: Record<string, unknown>): Promise<void> {
 }
 
 function bind(): void {
+  // The dashboard is the default view. The forms stay available behind one button.
+  const toggle = must<HTMLButtonElement>("#toggle-edit");
+  toggle.addEventListener("click", () => {
+    const edit = must<HTMLElement>("#edit-area");
+    const dash = must<HTMLElement>("#dash");
+    const editing = edit.hidden;
+    edit.hidden = !editing;
+    dash.hidden = editing;
+    toggle.textContent = editing ? "回儀表板" : "編輯資料";
+    toggle.classList.toggle("m-btn-primary", !editing);
+    toggle.classList.toggle("m-btn-ghost", editing);
+    window.scrollTo(0, 0);
+  });
   must<HTMLFormElement>("#guard-form").addEventListener("submit", (event) => event.preventDefault());
   root.addEventListener("input", (event) => {
     const el = event.target;

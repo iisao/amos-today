@@ -221,18 +221,75 @@ const pageTitle = `${title}｜amos.today`;
           align-items: end;
         }
       }
+
+      /* ---- 儀表板 ---- */
+      #dash { font-size: 1.0625rem; line-height: 1.6; color: #14201b; }
+      #dash h3 { font-size: 1.2rem; font-weight: 500; margin: 0 0 0.9rem; }
+      .d-meta { color: #6b7a73; font-size: 0.975rem; margin-bottom: 1rem; }
+      .d-box { min-width: 0; background: #fffdf8; border: 1px solid #dfe5e1; border-radius: 1rem; padding: 1.25rem 1.35rem; }
+      .d-mt { margin-top: 0.9rem; }
+      .d-grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.9rem; }
+      .d-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.9rem; }
+      .d-lab { color: #6b7a73; font-size: 0.975rem; letter-spacing: 0.03em; }
+      .d-small { color: #6b7a73; font-size: 0.975rem; margin: 0.6rem 0 0; }
+      .d-empty { color: #6b7a73; margin: 0; }
+      .d-kpi-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+      .d-kpi-num { font-family: "Noto Serif TC", Georgia, serif; font-variant-numeric: tabular-nums; font-size: 1.85rem; line-height: 1.25; margin: 0.25rem 0; white-space: nowrap; }
+      .d-kpi-num small { font-size: 1.1rem; color: #6b7a73; }
+      .d-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0.5rem 1.5rem; }
+      .d-legend { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; color: #6b7a73; font-size: 0.95rem; }
+      .d-legend i { display: inline-block; width: 0.8rem; height: 0.8rem; border-radius: 0.2rem; margin-right: 0.35rem; vertical-align: -1px; }
+      .d-legend i.d-dotline { width: 1.4rem; height: 0; border-top: 3px dotted #14201b; border-radius: 0; vertical-align: 4px; }
+      .d-split { display: flex; height: 0.8rem; border-radius: 999px; overflow: hidden; margin: 0.5rem 0 0.45rem; gap: 2px; }
+      .d-split i { display: block; height: 100%; }
+      .d-mini { flex: none; }
+      .d-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+      .d-scroll-in { min-width: 640px; }
+      .d-sublab { color: #6b7a73; font-size: 0.975rem; margin: 0.4rem 0 0; }
+      .d-callouts { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.9rem; }
+      .d-pill { display: inline-block; padding: 0.2rem 0.8rem; border-radius: 999px; font-size: 0.975rem; }
+      .d-g { background: #e3f1e8; color: #1a4d3a; }
+      .d-a { background: #fbefd3; color: #8a5a12; }
+      .d-r { background: #f7dedf; color: #a3262a; }
+      .d-hbar { margin-bottom: 0.85rem; }
+      .d-hbar.is-paid { opacity: 0.5; }
+      .d-hbar.is-paid .d-hbar-top span { text-decoration: line-through; }
+      .d-hbar-top { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; }
+      .d-hbar-top em { font-style: normal; color: #6b7a73; font-size: 0.9rem; margin-left: 0.5rem; }
+      .d-hbar-top b, .d-row b { font-family: "Noto Serif TC", Georgia, serif; font-variant-numeric: tabular-nums; font-weight: 500; font-size: 1.15rem; white-space: nowrap; }
+      .d-track { height: 0.8rem; background: #e7efe9; border-radius: 999px; overflow: hidden; margin-top: 0.3rem; }
+      .d-track i { display: block; height: 100%; border-radius: 999px; }
+      .d-card-row { margin-bottom: 1.1rem; display: grid; gap: 0.4rem; }
+      .d-steps { display: flex; gap: 3px; height: 2.1rem; }
+      .d-steps i { display: flex; align-items: center; justify-content: center; border-radius: 0.35rem; min-width: 0; overflow: hidden; }
+      .d-steps i span { color: #fff; font-size: 0.85rem; font-style: normal; white-space: nowrap; }
+      .d-steps i.d-hatch { background: repeating-linear-gradient(135deg, #a3262a 0 4px, #f7dedf 4px 8px); min-width: 0.6rem; }
+      .d-dots { display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 0.6rem 0 0.2rem; }
+      .d-dots i { width: 1.5rem; height: 1.5rem; border-radius: 999px; border: 2px solid #1a4d3a; }
+      .d-dots i.is-on { background: #1a4d3a; }
+      .d-row { display: flex; justify-content: space-between; gap: 1rem; padding: 0.5rem 0; border-top: 1px solid #dfe5e1; }
+      #dash svg text { font-family: inherit; }
+      @media (max-width: 900px) {
+        .d-grid4 { grid-template-columns: 1fr 1fr; }
+        .d-grid2 { grid-template-columns: 1fr; }
+        .d-kpi-num { font-size: 1.75rem; }
+      }
+      @media (max-width: 520px) {
+        .d-grid4 { grid-template-columns: 1fr; }
+        .d-kpi-num { font-size: 2rem; }
+      }
     </style>
   </head>
   <body class="min-h-screen bg-white text-neutral-900">
     {
       authed ? (
-        <div id="money-app" class="mx-auto max-w-5xl px-4 sm:px-6 pt-8 pb-28">
+        <div id="money-app" class="mx-auto max-w-6xl px-4 sm:px-6 pt-8 pb-28">
           <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <a href="/" class="text-sm text-neutral-500 no-underline hover:text-neutral-900">
                 amos.today
               </a>
-              <h1 class="mt-3 text-3xl sm:text-4xl font-medium tracking-tight">支出把關</h1>
+              <h1 class="mt-3 text-3xl sm:text-4xl font-medium tracking-tight">私人帳務</h1>
             </div>
             <div class="flex flex-col gap-2 sm:items-end">
               <p id="updated" class="text-sm text-neutral-500">
@@ -240,6 +297,9 @@ const pageTitle = `${title}｜amos.today`;
               </p>
               <p id="save-status" class="text-xs text-neutral-400" aria-live="polite" />
               <div class="flex flex-wrap gap-2">
+                <button id="toggle-edit" class="m-btn m-btn-primary" type="button">
+                  編輯資料
+                </button>
                 <button id="export" class="m-btn m-btn-ghost" type="button">
                   匯出 JSON 備份
                 </button>
@@ -254,6 +314,9 @@ const pageTitle = `${title}｜amos.today`;
             </div>
           </header>
 
+          <div id="dash" class="mt-8" aria-live="polite" />
+
+          <div id="edit-area" hidden>
           <section class="mt-10 border border-neutral-200 rounded-xl p-4 sm:p-6">
             <h2 class="text-2xl font-medium tracking-tight">準備花錢／問胖子把關</h2>
             <p class="mt-2 m-muted">先看這筆會不會吃掉本月生活費，再決定要問胖子，或直接入帳。</p>
@@ -643,6 +706,7 @@ const pageTitle = `${title}｜amos.today`;
             </p>
             <div id="rejected-list" class="mt-4 grid gap-3" />
           </section>
+          </div>
 
           <p id="toast" class="m-toast" role="status" hidden />
           <script>
