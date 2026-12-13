@@ -10,13 +10,16 @@
     "dev": "astro dev",
     "build": "astro build",
     "preview": "astro preview",
-    "astro": "astro"
+    "astro": "astro",
+    "verify:money": "node scripts/run-verify-money.mjs"
   },
   "dependencies": {
     "@astrojs/rss": "^4.0.18",
     "@astrojs/sitemap": "^3.7.3",
+    "@astrojs/vercel": "^10.0.8",
     "@notionhq/client": "^5.20.0",
     "@tailwindcss/vite": "^4.2.4",
+    "@upstash/redis": "^1.41.1",
     "astro": "^6.2.2",
     "marked": "^18.0.3",
     "notion-to-md": "^3.1.9",
