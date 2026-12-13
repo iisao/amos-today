@@ -29,8 +29,10 @@ export const PUT: APIRoute = async ({ request }) => {
   if (denied) return denied;
   const body = await readJson(request);
   if (isResponse(body)) return body;
-  // The client sends the updatedAt of the version it last loaded. A missing header counts as stale.
-  const base = request.headers.get("x-money-base");
+  // The client sends "rev:" plus the updatedAt of the version it last loaded. The prefix keeps the
+  // header non-empty when nothing has been saved yet. A missing or malformed header counts as stale.
+  const header = request.headers.get("x-money-base");
+  const base = header !== null && header.startsWith("rev:") ? header.slice(4) : null;
   try {
     const state = parseMoneyState(body);
     if (base === null) throw new MoneyConflict();

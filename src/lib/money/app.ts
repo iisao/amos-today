@@ -113,7 +113,7 @@ async function putState(): Promise<void> {
   setStatus("儲存中");
   const response = await fetch("/api/money/data", {
     method: "PUT",
-    headers: { "content-type": "application/json", "x-money-base": state.updatedAt },
+    headers: { "content-type": "application/json", "x-money-base": `rev:${state.updatedAt}` },
     body: JSON.stringify(state),
   });
   if (response.status === 401) {
