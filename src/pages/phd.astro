@@ -34,6 +34,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         <button role="tab" data-tab="lit" aria-selected="false">文獻</button>
         <button role="tab" data-tab="pilot" aria-selected="false">前導分析</button>
         <button role="tab" data-tab="strategy" aria-selected="false">策略與時程</button>
+        <button role="tab" data-tab="schools" aria-selected="false">學校檔案</button>
         <button role="tab" data-tab="refs" aria-selected="false">參考書目</button>
         <button role="tab" data-tab="journal" aria-selected="false">研究日誌</button>
         <button role="tab" data-tab="library" aria-selected="false">附錄</button>
@@ -45,6 +46,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       <div id="tab-lit" role="tabpanel" hidden></div>
       <div id="tab-pilot" role="tabpanel" hidden></div>
       <div id="tab-strategy" role="tabpanel" hidden></div>
+      <div id="tab-schools" role="tabpanel" hidden></div>
       <div id="tab-refs" role="tabpanel" hidden></div>
       <div id="tab-journal" role="tabpanel" hidden>
         <div id="jhead"></div>
@@ -85,7 +87,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     }
     // 圖上的說明文字放在加密內容裡（figures.json 的 text），這個檔是公開的，不寫研究內容。
     const X = (k) => ((data && data.figures && data.figures.text) || {})[k] || "";
-    const TABS = ["home", "design", "lit", "pilot", "strategy", "refs", "journal", "library"];
+    const TABS = ["home", "design", "lit", "pilot", "strategy", "schools", "refs", "journal", "library"];
     const DAY = 86400000;
     const dt = (s) => new Date(s + "T00:00:00");
     const md = (s) => { const d = dt(s); return d.getMonth() + 1 + "/" + d.getDate(); };
@@ -275,7 +277,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     }
 
     // ---------- 年份長條 ----------
-    function yearBars(counts, y0, y1, unit) {
+    function yearBars(counts, y0, y1, unit, noMarks) {
       const W = 920, H = 270, L = 34, B = 30, T = 64, R = 8;
       const n = y1 - y0 + 1, bw = (W - L - R) / n;
       const max = Math.max(1, ...Object.values(counts));
@@ -283,7 +285,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       const y = (v) => H - B - (v / max) * (H - B - T);
       let g = "";
       for (let v = 0; v <= max; v += step) g += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text class="ax" x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + v + "</text>";
-      const marks = (data.figures || {}).yearMarks || [];
+      const marks = noMarks ? [] : (data.figures || {}).yearMarks || [];
       marks.forEach((m, i) => {
         if (m.from) {
           const a = L + (m.from - y0) * bw, b = L + (m.to - y0 + 1) * bw;
@@ -365,6 +367,72 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       if (en) return esc(au) + " (" + esc(yr) + "). " + esc(r.title) + (/[.?!]$/.test(r.title) ? "" : ".") + (r.container ? " <i>" + esc(r.container) + "</i>" : "") + (r.detail ? ", " + esc(r.detail) : "") + (r.container || r.detail ? "." : "") + link;
       return esc(au) + "（" + esc(yr) + "）。" + esc(r.title) + "。" + (r.container ? esc(r.container) : "") + (r.detail ? (r.container ? "，" : "") + esc(r.detail) : "") + (r.container || r.detail ? "。" : "") + link;
     }
+    // ---------- 學校檔案 ----------
+    let schoolOn = null, thesisTopic = "全部";
+    const METHODS = ["質性", "混合", "量化", "看不出"];
+    function renderSchools() {
+      const el = $("tab-schools"), all = data.schools || [];
+      if (!all.length) { el.innerHTML = "<p>（還沒有內容）</p>"; return; }
+      const s = all.find((x) => x.id === schoolOn) || all.find((x) => x.status === "done") || all[0];
+      schoolOn = s.id;
+      const chips = '<div class="chips">' + all.map((x) => '<button class="chip sc' + (x.id === s.id ? " on" : "") + '" data-s="' + esc(x.id) + '">' + esc(x.name) + " <small>" + esc(x.state || "") + "</small></button>").join("") + "</div>";
+      let h = chips;
+      if (s.verdict) h += '<p class="lead" style="margin-top:1.4rem">' + esc(s.verdict) + "</p>";
+      if (s.updated) h += '<p class="fignote">資料查到 ' + esc(s.updated) + "。" + esc(s.caveat || "") + "</p>";
+      if ((s.facts || []).length) h += '<div class="facts">' + s.facts.map((f) => "<div><span>" + esc(f.k) + "</span><b>" + esc(f.v) + "</b>" + (f.note ? "<p>" + esc(f.note) + "</p>" : "") + "</div>").join("") + "</div>";
+      const th = s.theses || [];
+      if (th.length) {
+        const tm = th.filter((x) => !s.methodFrom || (x.y || 0) >= s.methodFrom);
+        const topics = [...new Set(tm.map((x) => x.topic))].map((g) => ({ g, rs: tm.filter((x) => x.topic === g) })).sort((a, b) => b.rs.length - a.rs.length);
+        const max = Math.max(...topics.map((r) => r.rs.length));
+        const mOf = (x) => (METHODS.includes(x.method) ? x.method : "看不出");
+        const stack = '<div class="hb">' + topics.map((r) =>
+          '<div class="hrow' + (r.g === s.focusTopic ? " focus" : "") + '"><span class="hl wide">' + esc(r.g) + '</span><span class="ht"><span class="hbar" style="width:' + (r.rs.length / max) * 100 + '%">' +
+          METHODS.map((m, i) => { const n = r.rs.filter((x) => mOf(x) === m).length; return n ? '<i tabindex="0" class="mt m' + i + '" style="flex:' + n + '" data-tip="' + esc("<b>" + r.g + "</b><br>" + m + "：" + n + " 本") + '"></i>' : ""; }).join("") +
+          '</span></span><span class="hv">' + r.rs.length + "</span></div>").join("") + "</div>" +
+          '<p class="legend">' + METHODS.map((m, i) => '<span><i class="lg mt m' + i + '"></i>' + m + "</span>").join("") + "</p>";
+        h += fig("U1", "歷屆博士論文：主題與方法（" + tm.length + " 本）", stack, esc(s.thesesNote || ""));
+        const yc = {}; th.forEach((x) => { if (x.y) yc[x.y] = (yc[x.y] || 0) + 1; });
+        const ys = Object.keys(yc).map(Number);
+        if (ys.length > 3) h += fig("U2", "每年畢業幾本博士論文", yearBars(yc, Math.min(...ys), Math.max(...ys), "本", true), esc(s.yearNote || ""));
+        const adv = {}; th.forEach((x) => { const a = (x.advisor || "").split(/[、,／\/]/)[0].trim(); if (a) adv[a] = (adv[a] || 0) + 1; });
+        const now = new Set((s.faculty || []).map((f) => f.name)), fit1 = new Set((s.faculty || []).filter((f) => f.fit === 1).map((f) => f.name));
+        const ar = Object.entries(adv).sort((a, b) => b[1] - a[1]).slice(0, 16), amax = ar.length ? ar[0][1] : 1;
+        if (ar.length) h += fig("U3", "誰帶完過博士生", '<div class="hb">' + ar.map(([a, n]) =>
+          '<div class="hrow' + (fit1.has(a) ? " focus" : "") + '"><span class="hl">' + esc(a) + (now.has(a) ? "" : ' <small class="gone">不在現任名單</small>') + '</span><span class="ht"><span class="hbar one" style="width:' + (n / amax) * 100 + '%"></span></span><span class="hv">' + n + "</span></div>").join("") + "</div>",
+          esc(s.advNote || ""));
+      }
+      const fac = s.faculty || [];
+      if (fac.length) {
+        const LV = ["直接相關", "方法或場域相關", "距離較遠"];
+        h += '<h2 class="h">老師與我的題目的距離</h2><div class="fitcols">' + LV.map((lv, i) => {
+          const fs = fac.filter((f) => f.fit === i + 1);
+          return '<section class="fit f' + (i + 1) + '"><h3>' + lv + " <small>" + fs.length + " 位</small></h3>" + fs.map((f) =>
+            '<div class="fc"><p class="fn">' + esc(f.name) + " <small>" + esc(f.rank || "") + "</small></p><p class=\"ff\">" + esc(f.focus || "") + "</p>" +
+            (f.why ? '<p class="fw">' + esc(f.why) + "</p>" : "") +
+            (f.phd != null || f.pubs != null ? '<p class="fm">' + (f.phd != null ? "帶完博士 " + f.phd + " 位" : "") + (f.phd != null && f.pubs != null ? "｜" : "") + (f.pubs != null ? "近五年著作 " + f.pubs + " 篇" : "") + "</p>" : "") +
+            (f.ask ? '<p class="fa">可以問：' + esc(f.ask) + "</p>" : "") + (f.flag ? '<p class="fx">' + esc(f.flag) + "</p>" : "") + "</div>").join("") + "</section>";
+        }).join("") + "</div>";
+      }
+      const near = th.filter((x) => x.near);
+      if (near.length) h += '<h2 class="h">跟我的題目沾得上的博士論文（' + near.length + ' 本）</h2><ol class="near">' + near.sort((a, b) => (b.y || 0) - (a.y || 0)).map((x) =>
+        "<li><p><b>" + esc(x.author) + "（" + esc(x.y || "年份未記") + "）</b>" + esc(x.title) + "</p><p class=\"src\">指導：" + esc(x.advisor || "未記") + (x.co ? "（共同：" + esc(x.co) + "）" : "") + "｜" + esc(x.method || "") + "｜讀到：" + esc(x.read || "") +
+        (x.url && /^https?:/.test(x.url) ? '｜<a href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer">連結</a>' : "") + "</p>" + (x.note ? "<p>" + esc(x.note) + "</p>" : "") + "</li>").join("") + "</ol>";
+      if (th.length) {
+        const tps = ["全部", ...new Set(th.map((x) => x.topic))];
+        const shown = th.filter((x) => thesisTopic === "全部" || x.topic === thesisTopic).sort((a, b) => (b.y || 0) - (a.y || 0));
+        h += '<details class="more"' + (thesisTopic !== "全部" ? " open" : "") + '><summary>全部 ' + th.length + ' 本博士論文清單</summary><div class="chips">' + tps.map((k) => '<button class="chip tp' + (k === thesisTopic ? " on" : "") + '" data-v="' + esc(k) + '">' + esc(k) + "</button>").join("") + "</div>" +
+          '<div class="scrollx"><table class="tl"><thead><tr><th>年</th><th>作者</th><th>題目</th><th>指導</th><th>方法</th></tr></thead><tbody>' + shown.map((x) =>
+          "<tr><td>" + esc(x.y || "") + "</td><td>" + esc(x.author) + "</td><td>" + (x.url && /^https?:/.test(x.url) ? '<a href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer">' + esc(x.title) + "</a>" : esc(x.title)) + "</td><td>" + esc(x.advisor || "") + (x.co ? "（共同：" + esc(x.co) + "）" : "") + "</td><td>" + esc(x.method || "") + "</td></tr>").join("") + "</tbody></table></div></details>";
+      }
+      if (s.html) h += '<h2 class="h">整理稿</h2><div class="doc">' + s.html + "</div>";
+      if (!th.length && !fac.length && !s.html) h += "<p style=\"margin-top:1.5rem\">（這一校還沒做深入研究）</p>";
+      el.innerHTML = h;
+      el.querySelectorAll(".chip.sc").forEach((b) => b.addEventListener("click", () => { schoolOn = b.dataset.s; thesisTopic = "全部"; renderSchools(); }));
+      el.querySelectorAll(".chip.tp").forEach((b) => b.addEventListener("click", () => { thesisTopic = b.dataset.v; renderSchools(); }));
+      bindTips(el);
+    }
+
     function renderRefs() {
       const refs = data.refs || [];
       const groups = [...new Set(refs.map((r) => r.group))];
@@ -443,6 +511,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       renderLit();
       renderPilot();
       renderStrategy();
+      renderSchools();
       renderRefs();
       showList();
       $("tab-library").innerHTML = (data.library || []).length
@@ -777,6 +846,34 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   /* 書目 */
   #phd .filters { margin-top: 1.4rem; }
   #phd .filters input { width: 100%; max-width: 26rem; padding: 0.65rem 0.9rem; font-size: 1rem; border: 1px solid #d4d4d4; border-radius: 8px; }
+  #phd .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin-top: 1.6rem; border-top: 2px solid var(--ink); }
+  #phd .facts > div { padding: 0.9rem 1rem 1rem 0; border-bottom: 1px solid var(--line); }
+  #phd .facts span { display: block; font-size: 0.82rem; color: var(--ink3); letter-spacing: 0.04em; }
+  #phd .facts b { display: block; margin-top: 0.25rem; font-size: 1.08rem; font-weight: 600; line-height: 1.5; }
+  #phd .facts p { margin-top: 0.25rem; font-size: 0.86rem; line-height: 1.6; color: var(--ink2); }
+  @media (max-width: 720px) { #phd .facts { grid-template-columns: 1fr 1fr; } }
+  #phd .mt.m0 { background: var(--s3); } #phd .mt.m1 { background: var(--s2); } #phd .mt.m2 { background: var(--s1); }
+  #phd .mt.m3 { background: repeating-linear-gradient(135deg, #d9d9d9 0 2px, #fff 2px 5px); box-shadow: inset 0 0 0 1px #c4c4c4; }
+  #phd .hl small.gone { color: var(--ink3); font-size: 0.74rem; }
+  #phd .fitcols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2rem; margin-top: 1.2rem; align-items: start; }
+  @media (max-width: 860px) { #phd .fitcols { grid-template-columns: 1fr; } }
+  #phd .fit h3 { font-size: 1rem; font-weight: 600; padding-bottom: 0.5rem; border-bottom: 3px solid #c9c9c9; }
+  #phd .fit.f1 h3 { border-color: var(--color-accent); color: var(--color-accent); } #phd .fit.f2 h3 { border-color: var(--s1); }
+  #phd .fit h3 small { font-weight: 400; color: var(--ink3); font-size: 0.82rem; }
+  #phd .fc { padding: 0.85rem 0; border-bottom: 1px solid var(--line); }
+  #phd .fc .fn { font-size: 1.05rem; font-weight: 600; } #phd .fc .fn small { font-weight: 400; color: var(--ink3); font-size: 0.82rem; }
+  #phd .fc .ff { font-size: 0.86rem; color: var(--ink2); line-height: 1.6; margin-top: 0.15rem; }
+  #phd .fc .fw { font-size: 0.93rem; line-height: 1.7; margin-top: 0.45rem; }
+  #phd .fc .fm { font-size: 0.82rem; color: var(--ink3); margin-top: 0.4rem; font-variant-numeric: tabular-nums; }
+  #phd .fc .fa { font-size: 0.88rem; line-height: 1.65; margin-top: 0.4rem; color: var(--color-accent); }
+  #phd .fc .fx { font-size: 0.84rem; line-height: 1.6; margin-top: 0.35rem; color: #7d5109; }
+  #phd ol.near { margin-top: 1rem; display: grid; gap: 0; }
+  #phd ol.near li { padding: 1rem 0; border-bottom: 1px solid var(--line); font-size: 0.97rem; line-height: 1.8; }
+  #phd ol.near li b { margin-right: 0.5rem; } #phd ol.near .src { font-size: 0.84rem; color: var(--ink3); }
+  #phd table.tl { width: 100%; min-width: 640px; border-collapse: collapse; font-size: 0.9rem; margin-top: 1rem; }
+  #phd table.tl th { text-align: left; font-weight: 500; color: var(--ink3); padding: 0.4rem 0.6rem 0.4rem 0; border-bottom: 2px solid var(--ink); white-space: nowrap; }
+  #phd table.tl td { padding: 0.55rem 0.6rem 0.55rem 0; border-bottom: 1px solid var(--line); vertical-align: top; line-height: 1.6; }
+  #phd table.tl td:nth-child(1), #phd table.tl td:nth-child(2), #phd table.tl td:nth-child(4), #phd table.tl td:nth-child(5) { white-space: nowrap; }
   #phd .chips { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.8rem; }
   #phd .chip { font-size: 0.88rem; padding: 0.3rem 0.8rem; border: 1px solid #d4d4d4; border-radius: 999px; background: #fff; color: var(--ink2); cursor: pointer; }
   #phd .chip small { color: var(--ink3); margin-left: 0.15rem; }
