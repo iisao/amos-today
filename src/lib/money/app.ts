@@ -113,11 +113,17 @@ async function putState(): Promise<void> {
   setStatus("儲存中");
   const response = await fetch("/api/money/data", {
     method: "PUT",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", "x-money-base": state.updatedAt },
     body: JSON.stringify(state),
   });
   if (response.status === 401) {
     location.reload();
+    return;
+  }
+  if (response.status === 409) {
+    // Another device saved first. Load its version instead of overwriting it.
+    await refresh();
+    toast("另一台裝置剛改過，已載入最新內容。剛才那筆修改沒有存，請再改一次。");
     return;
   }
   const data = (await response.json().catch(() => null)) as { error?: string; field?: string; updatedAt?: string } | null;
@@ -127,8 +133,9 @@ async function putState(): Promise<void> {
     setStatus("儲存失敗");
     return;
   }
+  // Always track the saved version, even if the user typed again meanwhile.
+  if (state && data && typeof data.updatedAt === "string") state.updatedAt = data.updatedAt;
   if (state && data && typeof data.updatedAt === "string" && sent === rev) {
-    state.updatedAt = data.updatedAt;
     text("#updated", `更新於 ${formatTaipeiStamp(data.updatedAt)}（台北）`);
   }
   setStatus("已儲存");

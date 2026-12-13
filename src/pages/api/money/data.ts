@@ -2,7 +2,7 @@ import type { APIRoute } from "astro";
 
 import { requireMoneyAuth } from "../../../lib/money/session";
 import { isResponse, json, readJson } from "../../../lib/money/http";
-import { commitState, MoneyUnavailable, readState } from "../../../lib/money/redis";
+import { commitState, MoneyConflict, MoneyUnavailable, readState } from "../../../lib/money/redis";
 import { emptyMoneyState, MoneyInputError, parseMoneyState } from "../../../lib/money/schema";
 
 export const prerender = false;
@@ -29,11 +29,15 @@ export const PUT: APIRoute = async ({ request }) => {
   if (denied) return denied;
   const body = await readJson(request);
   if (isResponse(body)) return body;
+  // The client sends the updatedAt of the version it last loaded. A missing header counts as stale.
+  const base = request.headers.get("x-money-base");
   try {
     const state = parseMoneyState(body);
-    const saved = await commitState(state);
+    if (base === null) throw new MoneyConflict();
+    const saved = await commitState(state, base);
     return json(saved);
   } catch (error) {
+    if (error instanceof MoneyConflict) return json({ error: "另一台裝置剛改過這份資料。", conflict: true }, 409);
     if (error instanceof MoneyInputError) return json({ error: "資料格式不正確。", field: error.field }, 400);
     return unavailable(error) ?? json({ error: "暫時無法儲存。" }, 503);
   }
