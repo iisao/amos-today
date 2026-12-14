@@ -1,0 +1,90 @@
+---
+import BaseLayout from "../../layouts/BaseLayout.astro";
+---
+
+<BaseLayout
+  title="我的綠色斗篷"
+  description="未來的自己，像一個陌生人。年輕時我想像的不是工作，是一個晚上。那個畫面跟它給我的安心感，是我的綠色斗篷。"
+  image="/notes/green-cloak/og.jpg"
+>
+  <article class="note mx-auto max-w-3xl px-6 pt-24 pb-24">
+    <h1 class="text-3xl sm:text-4xl font-medium leading-tight tracking-tight">
+      我的綠色斗篷
+    </h1>
+    <p class="meta">未來的自己，像一個陌生人 ｜ 2026-12-15</p>
+
+    <figure class="hero">
+      <img src="/notes/green-cloak/cover.jpg" alt="夜裡的客廳，燙衣板上放著一件摺好的白襯衫，後方電視亮著" />
+    </figure>
+
+    <div class="body">
+      <p>這幾天讀到一篇文章，有一句話一直沒放過我：未來的自己，像一個陌生人。</p>
+      <p>我現在正在重新找生活的主軸。白天照常開會、改稿、回訊息，事情一件一件做完。但如果有人問我，十年後你想過什麼樣的日子，我答不上來。不是沒想過，是想過的那些，好像都不是我的了。</p>
+      <p>文章裡講到倫敦商學院的 Lynda Gratton。她年輕時腦中有一個畫面：自己披著一件綠色天鵝絨斗篷，走在大學城裡。後來她用窗簾布親手縫了一件，幾年後真的穿上了。</p>
+      <p>作者的意思是，與其寫一份人生計畫，不如先想清楚一個具體的生活片段。計畫會過期，畫面比較不會。</p>
+      <p class="short">我想了很久，我的斗篷是什麼。</p>
+
+      <p>年輕時我對工作沒有太多執著。在報社也好，在大學教書也好，在外商當業務經理也好，好像做什麼都可以。</p>
+      <p>結婚前，我想過出國念書。後來因為很多原因，沒有自顧自地往前走。我選了另一種走法：瞻前顧後，把人生的習題一題一題做完。</p>
+      <p>真正讓我花力氣想像的，不是工作，是一個晚上。</p>
+      <p>下班回家，吃飽飯。太太在燙我明天要穿的西裝襯衫，客廳電視開著綜藝節目，聲音很吵。我在家裡走來走去，拿個東西，洗個杯子。</p>
+      <p class="short">沒有什麼事發生。就是那樣。</p>
+      <p>那個畫面，跟它給我的安心感，是我的綠色斗篷。</p>
+
+      <p>文章後半列了幾樣人生下半場要顧的條件：能力、財務、身體、友誼、學習。</p>
+      <p>我現在最在意的，是身體和能力。有一樣我沒顧好，我知道是哪一樣。</p>
+      <p>那件斗篷，我沒有穿上。習題做完了，畫面一直停在想像裡。</p>
+      <p>所以「未來的自己像陌生人」那句話，我讀到的不只是遺憾，是一件很實際的事：年輕時想像未來的那個我，跟現在站在這裡的我，已經不是同一個人。那時候我以為，安心感來自一間有聲音的屋子。</p>
+      <p>Gratton 在訪談裡問了一個問題：未來的自己，會希望現在的你做些什麼？</p>
+      <p>我的答案很小。學會一個人旅行。學會在一個人的節奏裡，過得自在。</p>
+      <p>這是我一直好奇、卻從來沒真的試過的事。以前每一趟出門，都有要照顧的人、要配合的時間。我不知道自己一個人走在陌生城市裡，會走多快，會在哪裡停下來。</p>
+      <p class="short">那個人，我還不認識。</p>
+      <p>Gratton 的斗篷，是用窗簾布自己縫的。</p>
+      <p class="echo">下一件，我想自己縫。</p>
+    </div>
+
+    <p class="ref">延伸閱讀：李全興〈<a href="https://www.managertoday.com.tw/columns/view/73564" target="_blank" rel="noopener">45 歲寫的人生計畫，到 55 歲可能已經不適用</a>〉，《經理人》，2026-12-11。</p>
+
+    <footer class="mt-16 pt-8 border-t border-neutral-200">
+      <a href="/notes" class="text-sm">← 回記事</a>
+    </footer>
+  </article>
+</BaseLayout>
+
+<style>
+  /* 與其他記事同一套 note 排版，維持站內一致 */
+  .note { font-size: 1rem; line-height: 1.95; color: #262626; }
+  .note .meta {
+    color: #737373;
+    font-size: 0.9rem;
+    margin-top: 0.9rem;
+  }
+  .note .hero { margin: 2em 0 0.5em; }
+  .note .hero img {
+    width: 100%;
+    height: auto;
+    border-radius: 8px;
+    border: 1px solid #e5e5e5;
+  }
+  .note .body { margin-top: 2em; }
+  .note .body p { margin-top: 1.3em; text-align: justify; }
+  .note .body p.short {
+    text-align: center;
+    color: #404040;
+    font-size: 1.1rem;
+    margin: 2em 0;
+  }
+  .note .body p.echo {
+    text-align: center;
+    color: #262626;
+    font-size: 1.25rem;
+    letter-spacing: 0.1em;
+    margin: 2.4em 0 1.6em;
+  }
+  .note .ref {
+    margin-top: 3em;
+    color: #737373;
+    font-size: 0.85rem;
+  }
+  .note .ref a { text-decoration: underline; text-underline-offset: 3px; }
+</style>
