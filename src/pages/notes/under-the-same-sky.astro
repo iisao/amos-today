@@ -9,6 +9,10 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
     </h1>
     <p class="meta">2026-12-14</p>
 
+    <figure class="hero">
+      <img src="/notes/under-the-same-sky/comic.jpg" alt="有人把一本彩色鉛筆手繪的漫畫攤開擋在臉前，只露出眼鏡後的雙眼" />
+    </figure>
+
     <div class="body">
     <p>今天是保羅的生日。14 年來，我第一次缺席。</p>
     <p>用白話講，今年 5 月左右，孩子的媽媽說不希望我繼續待在家裡，希望我搬出去住。當時女兒準備考試，為了家庭平和，我就默默地搬出去了。但我一直都無法理解，他們不希望我住在家裡的真實原因。</p>
@@ -36,6 +40,13 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
     color: #737373;
     font-size: 0.9rem;
     margin-top: 0.9rem;
+  }
+  .note .hero { margin: 2em 0 0.5em; }
+  .note .hero img {
+    width: 100%;
+    height: auto;
+    border-radius: 8px;
+    border: 1px solid #e5e5e5;
   }
   .note .body { margin-top: 2em; }
   .note .body p { margin-top: 1.3em; }
