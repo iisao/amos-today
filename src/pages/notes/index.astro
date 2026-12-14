@@ -3,6 +3,13 @@ import BaseLayout from "../../layouts/BaseLayout.astro";
 
 const notes = [
   {
+    slug: "under-the-same-sky",
+    title: "同一個天空下",
+    meta: "2026-12-14",
+    blurb: "",
+    cover: "",
+  },
+  {
     slug: "the-piece-i-choose",
     title: "我剩下的是自選曲",
     meta: "一張四十年前的照片 ｜ 2026 夏",
@@ -101,7 +108,9 @@ const notes = [
             <div>
               <h2 class="text-lg font-medium group-hover:opacity-70">{n.title}</h2>
               <span class="text-xs text-neutral-400">{n.meta}</span>
-              <p class="mt-2 text-sm text-neutral-500 leading-relaxed">{n.blurb}</p>
+              {n.blurb && (
+                <p class="mt-2 text-sm text-neutral-500 leading-relaxed">{n.blurb}</p>
+              )}
             </div>
           </a>
         </li>
