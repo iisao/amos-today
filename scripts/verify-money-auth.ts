@@ -171,6 +171,11 @@ check(months.length === 12 && months[0]?.month === "2027-01" && months[11]?.mont
 check(months[0]?.out === 135 && months[0]?.gap === -35, "outlook adds loan, living, items and savings");
 check(months[1]?.out === 132 && months[2]?.out === 115, "one-off items and finished loans drop out");
 
+const bill = { id: "bill-1", label: "測試", amount: 9, active: true };
+const billed: MoneyState = { ...withOutlook, fixedExpenses: [bill] };
+check(buildOutlook(billed, billed.outlook!)[0]?.out === 144, "a fixed bill is added to the outlook");
+check(buildOutlook(billed, { ...billed.outlook!, livingIncludes: ["bill-1"] })[0]?.out === 135, "a bill covered by the living cap is not counted twice");
+
 const guard = evaluateGuard({
   amount: 500,
   category: "living",

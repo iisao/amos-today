@@ -415,7 +415,7 @@ export function renderDashboard(el: HTMLElement, state: MoneyState): void {
     <div class="d-box">
       <div class="d-lab">信貸餘額</div>
       <div class="d-kpi-num">${nt(loanTotal)}</div>
-      <div class="d-small">${loanMonthly > 0 ? `每月${loanDay ? ` ${loanDay} 號` : ""}扣 ${num(loanMonthly)}` : "沒有信貸"}</div>
+      <div class="d-small">${loanMonthly > 0 ? state.loans.length > 1 ? `每月共扣 ${num(loanMonthly)}：${state.loans.map((loan) => `${esc(loan.bank)} ${num(loan.monthlyPayment)}（${loan.autoDebitDay} 號）`).join("、")}` : `每月${loanDay ? ` ${loanDay} 號` : ""}扣 ${num(loanMonthly)}` : "沒有信貸"}</div>
     </div>
   </div>
 
