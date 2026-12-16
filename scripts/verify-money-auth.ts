@@ -1,3 +1,4 @@
+import { buildOutlook } from "../src/lib/money/outlook";
 import {
   LOGIN_FAIL_LIMIT,
   LOGIN_FAIL_WINDOW_SEC,
@@ -138,6 +139,37 @@ try {
   rejected = true;
 }
 check(rejected, "invalid expense category is rejected");
+
+const withOutlook: MoneyState = {
+  ...sample,
+  creditCards: [],
+  rules: { ...sample.rules, monthlyLivingCap: 100, monthlySavingsTarget: 10 },
+  loans: [{ id: "loan-1", bank: "測試銀行", name: "測試", remainingBalance: 30, monthlyPayment: 20, autoDebitDay: 1 }],
+  outlook: {
+    asOf: "2026-12-16",
+    monthlyIncome: 100,
+    incomeLabel: "測試收入",
+    items: [
+      { id: "a", label: "每月", group: "debt", amount: 5, confirmed: true },
+      { id: "b", label: "單次", group: "living", amount: 7, confirmed: false, months: ["2027-02"] },
+    ],
+    findings: [],
+    notes: [],
+  },
+  insurance: {
+    asOf: "2026-12-16",
+    source: "測試",
+    policies: [{ id: "p", name: "測試", coverage: 1, monthlyPremium: 1, endDate: "2030-01-01", beneficiary: "測試" }],
+    others: { count: 1, label: "測試" },
+    findings: [],
+    questions: [],
+  },
+};
+check(JSON.stringify(parseMoneyState(withOutlook)) === JSON.stringify(withOutlook), "outlook and insurance survive a save");
+const months = buildOutlook(withOutlook, withOutlook.outlook!);
+check(months.length === 12 && months[0]?.month === "2027-01" && months[11]?.month === "2027-12", "outlook covers the next twelve months");
+check(months[0]?.out === 135 && months[0]?.gap === -35, "outlook adds loan, living, items and savings");
+check(months[1]?.out === 132 && months[2]?.out === 115, "one-off items and finished loans drop out");
 
 const guard = evaluateGuard({
   amount: 500,

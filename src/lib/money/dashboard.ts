@@ -3,6 +3,7 @@
  * nothing is editable and nothing is fetched. Charts are hand-built SVG.
  */
 import { formatTaipeiStamp, taipeiParts } from "./format";
+import { insuranceBlock, outlookBlock } from "./outlook";
 import { livingShare, type MoneyState } from "./schema";
 
 const C = {
@@ -419,7 +420,7 @@ export function renderDashboard(el: HTMLElement, state: MoneyState): void {
   </div>
 
   <div class="d-box d-mt">
-    <div class="d-head"><h3>往後每個月要拿出多少</h3><div class="d-legend">${legend}</div></div>
+    <div class="d-head"><h3>${state.outlook ? "還債與固定扣款的排程" : "往後每個月要拿出多少"}</h3><div class="d-legend">${legend}</div></div>
     <div class="d-scroll"><div class="d-scroll-in">
       ${monthsChart(months)}
       <div class="d-sublab">月底卡債還剩</div>
@@ -429,6 +430,7 @@ export function renderDashboard(el: HTMLElement, state: MoneyState): void {
       ${tightest ? `<span class="d-pill d-a">最緊的是${esc(monthLabel(tightest.month))}，要拿出 ${num(tightest.total)}</span>` : ""}
       ${lastMonth ? `<span class="d-pill ${lastMonth.debtAfter > 0 ? "d-r" : "d-g"}">照計畫到${esc(monthLabel(lastMonth.month))}底，卡債${lastMonth.debtAfter > 0 ? `還剩 ${num(lastMonth.debtAfter)}` : "清完"}</span>` : ""}
     </div>
+    ${state.outlook ? `<p class="d-small">這張只有卡債、信貸、家用這類固定扣款。把生活費與其他支出全部算進去的，在下面「往後 12 個月」。</p>` : ""}
   </div>
 
   <div class="d-grid2 d-mt">
@@ -444,5 +446,8 @@ export function renderDashboard(el: HTMLElement, state: MoneyState): void {
   <div class="d-grid2 d-mt">
     <div class="d-box"><h3>訂閱改綁公司卡</h3>${subsBlock(state)}</div>
     <div class="d-box"><h3>等著進來的錢</h3>${incomingBlock(state)}</div>
-  </div>`;
+  </div>
+
+  ${outlookBlock(state)}
+  ${insuranceBlock(state)}`;
 }
