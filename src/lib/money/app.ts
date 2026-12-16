@@ -1,5 +1,6 @@
 import { evaluateGuard } from "./guard";
 import { renderDashboard } from "./dashboard";
+import { LOOKS, renderLook } from "./looks";
 import { CATEGORY_LABEL, METHOD_LABEL } from "./labels";
 import { amountInputValue, formatTaipeiStamp, formatTwd, roundMoney } from "./format";
 import { buildAskPrompt } from "./prompt";
@@ -214,7 +215,11 @@ function syncBoundInputs(): void {
 function updateDerived(): void {
   if (!state) return;
   const dash = root.querySelector("#dash");
-  if (dash instanceof HTMLElement) renderDashboard(dash, state);
+  const look = new URLSearchParams(window.location.search).get("look") ?? "";
+  if (dash instanceof HTMLElement) {
+    if (LOOKS.some((item) => item.id === look)) renderLook(dash, state, look);
+    else renderDashboard(dash, state);
+  }
   const cap = state.rules.monthlyLivingCap;
   const spent = state.currentMonth.livingSpent;
   const remaining = roundMoney(cap - spent);

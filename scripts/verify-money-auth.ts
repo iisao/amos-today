@@ -1,3 +1,4 @@
+import { monthLines } from "../src/lib/money/looks";
 import { buildOutlook } from "../src/lib/money/outlook";
 import {
   LOGIN_FAIL_LIMIT,
@@ -175,6 +176,10 @@ const bill = { id: "bill-1", label: "測試", amount: 9, active: true };
 const billed: MoneyState = { ...withOutlook, fixedExpenses: [bill] };
 check(buildOutlook(billed, billed.outlook!)[0]?.out === 144, "a fixed bill is added to the outlook");
 check(buildOutlook(billed, { ...billed.outlook!, livingIncludes: ["bill-1"] })[0]?.out === 135, "a bill covered by the living cap is not counted twice");
+
+for (const row of buildOutlook(billed, billed.outlook!)) {
+  check(monthLines(billed, row).reduce((total, item) => total + item.amount, 0) === row.out, "the month breakdown adds up to the month total");
+}
 
 const guard = evaluateGuard({
   amount: 500,
