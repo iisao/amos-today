@@ -265,6 +265,8 @@ export function renderDashboard(el: HTMLElement, state: MoneyState): void {
       button.addEventListener("click", () => {
         pick = Number(button.dataset.month);
         showMonth(rows);
+        // On phones the details sit below the chart, so bring them into view.
+        if (window.matchMedia("(max-width: 900px)").matches) panel.scrollIntoView({ block: "nearest", behavior: "smooth" });
       });
     }
   };
