@@ -1,4 +1,4 @@
-import { monthLines } from "../src/lib/money/looks";
+import { monthLines } from "../src/lib/money/dashboard";
 import { buildOutlook } from "../src/lib/money/outlook";
 import {
   LOGIN_FAIL_LIMIT,
