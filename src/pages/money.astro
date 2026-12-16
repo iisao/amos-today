@@ -26,7 +26,7 @@ const pageTitle = `${title}｜amos.today`;
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans+TC:wght@400;500&family=Noto+Serif+TC:wght@500;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@500;700&display=swap"
       rel="stylesheet"
       referrerpolicy="no-referrer"
     />
@@ -295,6 +295,71 @@ const pageTitle = `${title}｜amos.today`;
       @media (max-width: 520px) {
         .d-grid4 { grid-template-columns: 1fr; }
         .d-kpi-num { font-size: 2rem; }
+      }
+
+      /* ---- 版面樣張（?look=1、2、3） ---- */
+      .l-on #export, .l-on #import { display: none; }
+      .l-on #money-app h1 { font-size: 1.25rem; margin-top: 0.25rem; }
+      .l-pick { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; padding: 0.75rem 0; border-block: 1px solid #14201b; }
+      .l-pick a { color: #5b6660; text-decoration: none; padding: 0.35rem 0; }
+      .l-pick a[aria-current] { color: #14201b; font-weight: 700; box-shadow: inset 0 -3px #14201b; }
+      .l-root { padding-top: 2.5rem; font-size: 1.125rem; line-height: 1.65; font-variant-numeric: tabular-nums; }
+      .l-root p { margin: 0; }
+      #dash .l-root h3 { font-size: 1.25rem; font-weight: 700; margin: 2.5rem 0 0.5rem; }
+      .l-root mark { background: none; color: #b3261e; }
+      .l-root mark.l-ok { color: #14201b; box-shadow: inset 0 -0.35em #f2c94c; }
+      .l-big { font-size: clamp(1.5rem, 3.4vw, 2.25rem); font-weight: 700; line-height: 1.4; text-wrap: balance; }
+      .l-huge { font-size: clamp(2rem, 5.6vw, 3.75rem); font-weight: 700; line-height: 1.25; text-wrap: balance; }
+      .l-lead { font-size: 1.3rem; }
+      .l-line { display: flex; justify-content: space-between; align-items: baseline; gap: 1.5rem; padding: 0.55rem 0; border-top: 1px solid #d5dbd7; }
+      .l-line em { display: block; font-style: normal; color: #5b6660; font-size: 1rem; }
+      .l-line b { font-weight: 700; white-space: nowrap; }
+      .l-say { padding: 1rem 0; border-top: 1px solid #d5dbd7; max-width: 46rem; }
+      .l-letter { max-width: 48rem; display: grid; gap: 3.25rem; }
+      .l-letter details { margin-top: 0.75rem; }
+      .l-letter summary { cursor: pointer; display: inline-block; padding: 0.35rem 0; font-weight: 500; text-decoration: underline; text-underline-offset: 0.3em; }
+      .l-letter summary::after { content: "　＋"; display: inline-block; }
+      .l-letter details[open] > summary::after { content: "　－"; }
+      .l-letter details > div { padding-top: 1rem; }
+      .l-letter .l-line:first-of-type { margin-top: 0.75rem; }
+      .l-key { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; font-size: 1rem; }
+      .l-key i { display: inline-block; width: 1rem; height: 1rem; margin-right: 0.45rem; vertical-align: -2px; }
+      .l-paid { background: #c9d1cc; }
+      .l-over { background: #b3261e; }
+      .l-year { display: grid; grid-template-columns: repeat(12, 1fr); margin-top: 1rem; }
+      .l-year button { font: inherit; border: 0; background: none; padding: 0 clamp(1px, 0.5vw, 8px) 0.4rem; cursor: pointer; color: inherit; min-width: 0; }
+      .l-col { display: flex; flex-direction: column; justify-content: flex-end; height: clamp(15rem, 44vh, 24rem); padding-top: 2rem; box-sizing: border-box; }
+      .l-col i { display: block; flex: none; }
+      .l-col .l-over { margin-bottom: 2px; }
+      .l-col strong { font-size: clamp(0.8rem, 1.35vw, 1.1rem); font-weight: 700; white-space: nowrap; line-height: 1.8; }
+      .l-mon { display: block; border-top: 2px solid #14201b; padding-top: 0.4rem; white-space: nowrap; font-size: clamp(0.85rem, 1.4vw, 1.125rem); }
+      .l-year button:hover .l-paid, .l-year [aria-pressed="true"] .l-paid { background: #14201b; }
+      .l-year [aria-pressed="true"] .l-mon { font-weight: 700; box-shadow: inset 0 4px #14201b; }
+      .l-panel { margin-top: 1.5rem; }
+      .l-panel-head { font-size: 1.2rem; padding-bottom: 0.6rem; }
+      .l-panel-head b { font-size: 1.6rem; margin-right: 0.75rem; }
+      .l-stage { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 3rem; margin-top: 2rem; }
+      .l-stage .l-panel { margin-top: 0; font-size: 1.0625rem; }
+      .l-stage .l-line { padding: 0.35rem 0; }
+      .l-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2.5rem; margin-top: 2.5rem; border-top: 2px solid #14201b; }
+      #dash .l-strip h3 { margin-top: 1rem; }
+      .l-tabs { display: flex; gap: clamp(1rem, 4vw, 2.75rem); overflow-x: auto; margin: -0.75rem 0 2.5rem; }
+      .l-tabs button { font: inherit; font-size: 1.3rem; border: 0; background: none; padding: 0.5rem 0; cursor: pointer; color: #5b6660; white-space: nowrap; }
+      .l-tabs [aria-selected="true"] { color: #14201b; font-weight: 700; box-shadow: inset 0 -4px #14201b; }
+      .l-view { max-width: 60rem; }
+      .l-view > .l-key, .l-view > .l-lead + .l-line { margin-top: 2rem; }
+      .l-spend { margin-top: 1.5rem; }
+      .l-spend > div { position: relative; height: 2.25rem; background: #dfe5e1; }
+      .l-spend i { display: block; height: 100%; background: #14201b; }
+      .l-spend u { position: absolute; top: -0.5rem; bottom: -0.5rem; width: 4px; margin-left: -2px; background: #b3261e; outline: 2px solid #fff; }
+      .l-spend p { margin-top: 0.9rem; }
+      @media (max-width: 900px) {
+        .l-stage, .l-strip { grid-template-columns: 1fr; gap: 1.5rem; }
+        .l-strip { gap: 0.5rem; }
+      }
+      @media (max-width: 560px) {
+        .l-col strong { font-size: 0.75rem; writing-mode: vertical-rl; align-self: center; line-height: 1.2; padding-bottom: 0.3rem; }
+        .l-col { padding-top: 3.2rem; }
       }
     </style>
   </head>

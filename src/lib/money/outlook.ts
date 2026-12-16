@@ -46,7 +46,7 @@ function longMonth(month: string): string {
   return `${month.slice(0, 4)} 年 ${Number(month.slice(5, 7))} 月`;
 }
 
-function itemAmount(item: OutlookItem, month: string): number {
+export function itemAmount(item: OutlookItem, month: string): number {
   if (item.months) return item.months.includes(month) ? item.amount : 0;
   if (item.from && month < item.from) return 0;
   if (item.to && month > item.to) return 0;
