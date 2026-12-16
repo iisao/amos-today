@@ -91,6 +91,59 @@ export interface Expense {
   note?: string;
 }
 
+export interface Finding {
+  title: string;
+  text: string;
+}
+
+export interface OutlookItem {
+  id: string;
+  label: string;
+  group: "living" | "debt";
+  amount: number;
+  /** Explicit payment months. When absent the item is monthly, limited by from/to. */
+  months?: string[];
+  from?: string;
+  to?: string;
+  confirmed: boolean;
+  note?: string;
+}
+
+export interface Outlook {
+  asOf: string;
+  monthlyIncome: number;
+  incomeLabel: string;
+  incomePlan?: {
+    label: string;
+    confirmed: boolean;
+    note?: string;
+    months: { month: string; amount: number }[];
+  };
+  items: OutlookItem[];
+  findings: Finding[];
+  notes: string[];
+}
+
+export interface Policy {
+  id: string;
+  name: string;
+  coverage: number;
+  monthlyPremium: number;
+  endDate: string;
+  beneficiary: string;
+  note?: string;
+}
+
+export interface Insurance {
+  asOf: string;
+  source: string;
+  policies: Policy[];
+  others: { count: number; label: string };
+  debtNote?: string;
+  findings: Finding[];
+  questions: string[];
+}
+
 export interface MoneyState {
   updatedAt: string;
   rules: {
@@ -113,6 +166,8 @@ export interface MoneyState {
   reimbursements: Reimbursement[];
   companySubscriptions: CompanySubscription[];
   expenses: Expense[];
+  outlook?: Outlook;
+  insurance?: Insurance;
 }
 
 export class MoneyInputError extends Error {
@@ -384,6 +439,9 @@ export function parseMoneyState(input: unknown): MoneyState {
   const expenses = list(input.expenses, "expenses", 500).map((item, index) => parseExpense(item, `expenses[${index}]`));
   unique(expenses.map((item) => item.id), "expenses.id");
 
+  const outlook = input.outlook == null ? undefined : parseOutlook(input.outlook);
+  const insurance = input.insurance == null ? undefined : parseInsurance(input.insurance);
+
   return {
     updatedAt,
     rules: {
@@ -406,6 +464,104 @@ export function parseMoneyState(input: unknown): MoneyState {
     reimbursements,
     companySubscriptions,
     expenses,
+    ...(outlook ? { outlook } : {}),
+    ...(insurance ? { insurance } : {}),
+  };
+}
+
+function parseFindings(input: unknown, field: string): Finding[] {
+  return list(input, field, 12).map((item, index) => {
+    if (!isRecord(item)) bad(`${field}[${index}]`);
+    return {
+      title: text(item.title, `${field}[${index}].title`, 80),
+      text: text(item.text, `${field}[${index}].text`, 500),
+    };
+  });
+}
+
+function parseTexts(input: unknown, field: string): string[] {
+  return list(input, field, 30).map((item, index) => text(item, `${field}[${index}]`, 500));
+}
+
+function parseOutlook(input: unknown): Outlook {
+  if (!isRecord(input)) bad("outlook");
+  const items = list(input.items, "outlook.items", 60).map((item, index) => {
+    const field = `outlook.items[${index}]`;
+    if (!isRecord(item)) bad(field);
+    const row: OutlookItem = {
+      id: idOf(item.id, `${field}.id`),
+      label: text(item.label, `${field}.label`, 80),
+      group: oneOf(item.group, `${field}.group`, ["living", "debt"] as const),
+      amount: money(item.amount, `${field}.amount`),
+      confirmed: flag(item.confirmed, `${field}.confirmed`),
+    };
+    if (item.months != null) row.months = list(item.months, `${field}.months`, 60).map((month) => monthOf(month, `${field}.months`));
+    if (item.from != null) row.from = monthOf(item.from, `${field}.from`);
+    if (item.to != null) row.to = monthOf(item.to, `${field}.to`);
+    const note = optText(item, "note", `${field}.note`, 300);
+    if (note) row.note = note;
+    return row;
+  });
+  unique(items.map((item) => item.id), "outlook.items.id");
+  const result: Outlook = {
+    asOf: dateOf(input.asOf, "outlook.asOf"),
+    monthlyIncome: money(input.monthlyIncome, "outlook.monthlyIncome"),
+    incomeLabel: text(input.incomeLabel, "outlook.incomeLabel", 40),
+    items,
+    findings: parseFindings(input.findings, "outlook.findings"),
+    notes: parseTexts(input.notes, "outlook.notes"),
+  };
+  if (input.incomePlan != null) {
+    const plan = input.incomePlan;
+    if (!isRecord(plan)) bad("outlook.incomePlan");
+    const note = optText(plan, "note", "outlook.incomePlan.note", 300);
+    result.incomePlan = {
+      label: text(plan.label, "outlook.incomePlan.label", 60),
+      confirmed: flag(plan.confirmed, "outlook.incomePlan.confirmed"),
+      ...(note ? { note } : {}),
+      months: list(plan.months, "outlook.incomePlan.months", 60).map((item) => {
+        if (!isRecord(item)) bad("outlook.incomePlan.months");
+        return {
+          month: monthOf(item.month, "outlook.incomePlan.months.month"),
+          amount: money(item.amount, "outlook.incomePlan.months.amount"),
+        };
+      }),
+    };
+  }
+  return result;
+}
+
+function parseInsurance(input: unknown): Insurance {
+  if (!isRecord(input)) bad("insurance");
+  const others = input.others;
+  if (!isRecord(others)) bad("insurance.others");
+  const count = others.count;
+  if (typeof count !== "number" || !Number.isInteger(count) || count < 0 || count > 50) bad("insurance.others.count");
+  const policies = list(input.policies, "insurance.policies", 30).map((item, index) => {
+    const field = `insurance.policies[${index}]`;
+    if (!isRecord(item)) bad(field);
+    const row: Policy = {
+      id: idOf(item.id, `${field}.id`),
+      name: text(item.name, `${field}.name`, 80),
+      coverage: money(item.coverage, `${field}.coverage`),
+      monthlyPremium: money(item.monthlyPremium, `${field}.monthlyPremium`),
+      endDate: dateOf(item.endDate, `${field}.endDate`),
+      beneficiary: text(item.beneficiary, `${field}.beneficiary`, 80),
+    };
+    const note = optText(item, "note", `${field}.note`, 300);
+    if (note) row.note = note;
+    return row;
+  });
+  unique(policies.map((item) => item.id), "insurance.policies.id");
+  const debtNote = optText(input, "debtNote", "insurance.debtNote", 300);
+  return {
+    asOf: dateOf(input.asOf, "insurance.asOf"),
+    source: text(input.source, "insurance.source", 300),
+    policies,
+    others: { count, label: text(others.label, "insurance.others.label", 200) },
+    ...(debtNote ? { debtNote } : {}),
+    findings: parseFindings(input.findings, "insurance.findings"),
+    questions: parseTexts(input.questions, "insurance.questions"),
   };
 }
 
