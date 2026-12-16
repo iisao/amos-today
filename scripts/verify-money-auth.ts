@@ -151,7 +151,7 @@ const withOutlook: MoneyState = {
     incomeLabel: "測試收入",
     items: [
       { id: "a", label: "每月", group: "debt", amount: 5, confirmed: true },
-      { id: "b", label: "單次", group: "living", amount: 7, months: ["2027-02"], confirmed: false },
+      { id: "b", label: "單次", group: "living", amount: 7, confirmed: false, months: ["2027-02"] },
     ],
     findings: [],
     notes: [],
