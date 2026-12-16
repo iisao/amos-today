@@ -119,6 +119,8 @@ export interface Outlook {
     note?: string;
     months: { month: string; amount: number }[];
   };
+  /** Ids of fixed expenses already covered by the monthly living cap, so they are not counted twice. */
+  livingIncludes?: string[];
   items: OutlookItem[];
   findings: Finding[];
   notes: string[];
@@ -511,6 +513,9 @@ function parseOutlook(input: unknown): Outlook {
     findings: parseFindings(input.findings, "outlook.findings"),
     notes: parseTexts(input.notes, "outlook.notes"),
   };
+  if (input.livingIncludes != null) {
+    result.livingIncludes = list(input.livingIncludes, "outlook.livingIncludes", 80).map((id) => idOf(id, "outlook.livingIncludes"));
+  }
   if (input.incomePlan != null) {
     const plan = input.incomePlan;
     if (!isRecord(plan)) bad("outlook.incomePlan");

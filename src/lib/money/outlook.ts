@@ -69,7 +69,8 @@ export interface OutlookMonth {
 /** Combines the outlook's own items with the loans, fixed bills, card plan and savings already on the page. */
 export function buildOutlook(state: MoneyState, outlook: Outlook): OutlookMonth[] {
   const loans = state.loans.map((loan) => ({ left: loan.remainingBalance, pay: loan.monthlyPayment }));
-  const fixed = state.fixedExpenses.filter((item) => item.active).reduce((sum, item) => sum + item.amount, 0);
+  const covered = new Set(outlook.livingIncludes ?? []);
+  const fixed = state.fixedExpenses.filter((item) => item.active && !covered.has(item.id)).reduce((sum, item) => sum + item.amount, 0);
   return Array.from({ length: HORIZON }, (_, i) => {
     const month = addMonths(state.currentMonth.month, i + 1);
     let debt = 0;
