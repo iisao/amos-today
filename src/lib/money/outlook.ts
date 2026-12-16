@@ -131,9 +131,13 @@ function flowChart(rows: OutlookMonth[]): string {
         .map((part) => {
           const h = (part.amount / max) * plotH;
           top -= h;
+          // Keep the number clear of the income line that crosses the bars.
+          const lineY = y(row.income);
+          let labelY = top + h / 2 + 5;
+          if (Math.abs(labelY - 5 - lineY) < 16) labelY = lineY + 26 < top + h ? lineY + 22 : lineY - 10;
           const label =
             h >= 24
-              ? `<text x="${x(i)}" y="${top + h / 2 + 5}" text-anchor="middle" font-size="14" fill="#fff">${wan(part.amount)}</text>`
+              ? `<text x="${x(i)}" y="${labelY}" text-anchor="middle" font-size="14" fill="#fff">${wan(part.amount)}</text>`
               : "";
           return `<rect x="${x(i) - barW / 2}" y="${top}" width="${barW}" height="${Math.max(h - 2, 1)}" rx="4" fill="${part.color}"><title>${part.label} ${num(part.amount)}</title></rect>${label}`;
         })
