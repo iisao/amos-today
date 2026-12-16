@@ -299,13 +299,13 @@ const pageTitle = `${title}｜amos.today`;
 
       /* ---- 版面樣張（?look=1、2、3） ---- */
       .l-on #export, .l-on #import { display: none; }
-      .l-on #money-app h1 { font-size: 1.25rem; margin-top: 0.25rem; }
+      .l-on #money-app h1 { font-family: inherit; font-weight: 700; font-size: 1.25rem; margin-top: 0.25rem; }
       .l-pick { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; padding: 0.75rem 0; border-block: 1px solid #14201b; }
       .l-pick a { color: #5b6660; text-decoration: none; padding: 0.35rem 0; }
       .l-pick a[aria-current] { color: #14201b; font-weight: 700; box-shadow: inset 0 -3px #14201b; }
       .l-root { padding-top: 2.5rem; font-size: 1.125rem; line-height: 1.65; font-variant-numeric: tabular-nums; }
       .l-root p { margin: 0; }
-      #dash .l-root h3 { font-size: 1.25rem; font-weight: 700; margin: 2.5rem 0 0.5rem; }
+      #dash .l-root h3 { font-family: inherit; font-size: 1.25rem; font-weight: 700; margin: 2.5rem 0 0.5rem; }
       .l-root mark { background: none; color: #b3261e; }
       .l-root mark.l-ok { color: #14201b; box-shadow: inset 0 -0.35em #f2c94c; }
       .l-big { font-size: clamp(1.5rem, 3.4vw, 2.25rem); font-weight: 700; line-height: 1.4; text-wrap: balance; }
@@ -330,8 +330,8 @@ const pageTitle = `${title}｜amos.today`;
       .l-year button { font: inherit; border: 0; background: none; padding: 0 clamp(1px, 0.5vw, 8px) 0.4rem; cursor: pointer; color: inherit; min-width: 0; }
       .l-col { display: flex; flex-direction: column; justify-content: flex-end; height: clamp(15rem, 44vh, 24rem); padding-top: 2rem; box-sizing: border-box; }
       .l-col i { display: block; flex: none; }
-      .l-col .l-over { margin-bottom: 2px; }
-      .l-col strong { font-size: clamp(0.8rem, 1.35vw, 1.1rem); font-weight: 700; white-space: nowrap; line-height: 1.8; }
+      .l-col .l-over { box-sizing: border-box; border-bottom: 2px solid #fff; }
+      .l-col strong { font-size: clamp(0.8rem, 1.35vw, 1.1rem); font-weight: 700; white-space: nowrap; height: 2rem; margin-top: -2rem; line-height: 2rem; }
       .l-mon { display: block; border-top: 2px solid #14201b; padding-top: 0.4rem; white-space: nowrap; font-size: clamp(0.85rem, 1.4vw, 1.125rem); }
       .l-year button:hover .l-paid, .l-year [aria-pressed="true"] .l-paid { background: #14201b; }
       .l-year [aria-pressed="true"] .l-mon { font-weight: 700; box-shadow: inset 0 4px #14201b; }
@@ -358,7 +358,7 @@ const pageTitle = `${title}｜amos.today`;
         .l-strip { gap: 0.5rem; }
       }
       @media (max-width: 560px) {
-        .l-col strong { font-size: 0.75rem; writing-mode: vertical-rl; align-self: center; line-height: 1.2; padding-bottom: 0.3rem; }
+        .l-col strong { font-size: 0.75rem; writing-mode: vertical-rl; align-self: center; line-height: 1.2; height: 3.2rem; margin-top: -3.2rem; text-align: right; padding-bottom: 0.3rem; box-sizing: border-box; }
         .l-col { padding-top: 3.2rem; }
       }
     </style>
