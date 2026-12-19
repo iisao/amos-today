@@ -36,6 +36,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         <button role="tab" data-tab="strategy" aria-selected="false">策略與時程</button>
         <button role="tab" data-tab="schools" aria-selected="false">學校檔案</button>
         <button role="tab" data-tab="refs" aria-selected="false">參考書目</button>
+        <button role="tab" data-tab="glossary" aria-selected="false">詞彙表</button>
         <button role="tab" data-tab="journal" aria-selected="false">研究日誌</button>
         <button role="tab" data-tab="library" aria-selected="false">附錄</button>
         <button id="lock" type="button" class="lock">上鎖</button>
@@ -48,6 +49,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       <div id="tab-strategy" role="tabpanel" hidden></div>
       <div id="tab-schools" role="tabpanel" hidden></div>
       <div id="tab-refs" role="tabpanel" hidden></div>
+      <div id="tab-glossary" class="doc" role="tabpanel" hidden></div>
       <div id="tab-journal" role="tabpanel" hidden>
         <div id="jhead"></div>
         <ul id="entries" class="jlist"></ul>
@@ -87,7 +89,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
     }
     // 圖上的說明文字放在加密內容裡（figures.json 的 text），這個檔是公開的，不寫研究內容。
     const X = (k) => ((data && data.figures && data.figures.text) || {})[k] || "";
-    const TABS = ["home", "design", "lit", "pilot", "strategy", "schools", "refs", "journal", "library"];
+    const TABS = ["home", "design", "lit", "pilot", "strategy", "schools", "refs", "glossary", "journal", "library"];
     const DAY = 86400000;
     const dt = (s) => new Date(s + "T00:00:00");
     const md = (s) => { const d = dt(s); return d.getMonth() + 1 + "/" + d.getDate(); };
@@ -433,6 +435,27 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       bindTips(el);
     }
 
+    function driveLinks(r) {
+      const L = [["drive_pdf", "原文"], ["drive_translation", "中英對照"], ["drive_summary", "重點摘要"]]
+        .filter(([k]) => /^https:\/\//.test(r[k] || ""))
+        .map(([k, t]) => '<a href="' + esc(r[k]) + '" target="_blank" rel="noopener noreferrer">' + t + "</a>");
+      return L.length ? '<p class="rmeta">' + L.join("　") + "</p>" : "";
+    }
+
+    function renderGlossary() {
+      const g = data.glossary || [], refs = data.refs || [];
+      if (!g.length) { $("tab-glossary").innerHTML = "<p>（還沒有內容）</p>"; return; }
+      const src = (id) => { const r = refs.find((x) => x.id === id); return r ? esc((r.authors[0] || "").split(",")[0] + " " + r.year) : esc(id); };
+      $("tab-glossary").innerHTML = '<p class="lead">共 ' + g.length + " 條。每條附出處與頁碼，點出處跳到參考書目。</p>" +
+        '<table class="gloss"><thead><tr><th>詞</th><th>原文</th><th>定義</th><th>出處</th></tr></thead><tbody>' +
+        g.map((t) => "<tr><td><strong>" + esc(t.term) + "</strong></td><td><em>" + esc(t.original) + "</em></td><td>" + esc(t.def) + '</td><td><a href="#refs" data-ref="' + esc(t.ref) + '">' + src(t.ref) + "</a>" + (t.page ? "，頁 " + esc(t.page) : "") + "</td></tr>").join("") +
+        "</tbody></table>";
+      $("tab-glossary").querySelectorAll("[data-ref]").forEach((a) => a.addEventListener("click", (ev) => {
+        ev.preventDefault(); refFilter.group = ""; refFilter.read = ""; refFilter.q = ""; renderRefs(); selectTab("refs");
+        const el = document.getElementById(a.dataset.ref); if (el) el.scrollIntoView({ block: "center" });
+      }));
+    }
+
     function renderRefs() {
       const refs = data.refs || [];
       const groups = [...new Set(refs.map((r) => r.group))];
@@ -446,7 +469,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
         const missing = !r.year || !r.container || !r.title;
         return '<li id="' + esc(r.id) + '"><span class="rdot rd r' + (ri < 0 ? 4 : ri) + '" title="' + esc(r.read) + '"></span><div><p class="cite">' + cite(r) + '</p><p class="rmeta"><span>' + esc(r.type) + "</span><span>" + esc(r.read === "未標" ? "閱讀狀態沒標" : r.read === "全文" ? "讀過全文" : r.read === "部分" ? "讀過一部分" : r.read === "摘要" ? "只見摘要" : "還沒讀") + "</span>" +
           (r.verified ? "<span>書目已核</span>" : '<span class="un">書目未核</span>') + (missing ? '<span class="un">書目待補</span>' : "") + "</p>" +
-          (r.use ? '<p class="ruse">用處：' + esc(r.use) + "</p>" : "") + (r.caution ? '<p class="rcau">注意：' + esc(r.caution) + "</p>" : "") + "</div></li>";
+          (r.use ? '<p class="ruse">用處：' + esc(r.use) + "</p>" : "") + (r.caution ? '<p class="rcau">注意：' + esc(r.caution) + "</p>" : "") + driveLinks(r) + "</div></li>";
       }).join("");
       const zh = shown.filter((r) => r.lang === "zh"), other = shown.filter((r) => r.lang !== "zh");
       $("tab-refs").innerHTML =
@@ -513,6 +536,7 @@ import BaseLayout from "../layouts/BaseLayout.astro";
       renderStrategy();
       renderSchools();
       renderRefs();
+      renderGlossary();
       showList();
       $("tab-library").innerHTML = (data.library || []).length
         ? '<p class="lead">這一波查證與分析的完整原稿，以及逐則清單。</p>' + data.library.map((d) => "<details><summary>" + esc(d.title) + "</summary>" + d.html + "</details>").join("")
@@ -880,6 +904,12 @@ import BaseLayout from "../layouts/BaseLayout.astro";
   #phd .chip.on { background: var(--color-accent); border-color: var(--color-accent); color: #fff; }
   #phd .chip.on small { color: #d6e5dc; }
   #phd ol.refs { margin-top: 1rem; }
+  @media (max-width: 640px) {
+    #phd table.gloss, #phd table.gloss tbody, #phd table.gloss tr, #phd table.gloss td { display: block; width: 100%; }
+    #phd table.gloss thead { display: none; }
+    #phd table.gloss tr { padding: 0.9rem 0; border-bottom: 1px solid var(--line2); }
+    #phd table.gloss td { border: 0; padding: 0.1rem 0; }
+  }
   #phd ol.refs li { display: grid; grid-template-columns: 0.9rem 1fr; gap: 0.9rem; padding: 0.95rem 0; border-bottom: 1px solid var(--line2); }
   #phd .rdot { width: 0.8rem; height: 0.8rem; border-radius: 50%; margin-top: 0.5rem; }
   #phd .cite { font-size: 1.02rem; line-height: 1.8; color: var(--ink); padding-left: 2em; text-indent: -2em; }
