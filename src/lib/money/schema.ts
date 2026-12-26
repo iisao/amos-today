@@ -89,7 +89,19 @@ export interface Expense {
   dorisVerdict?: DorisVerdict;
   dorisNote?: string;
   note?: string;
+  /** Machine-written rows only. Where the row came from: the mail scan or the LINE scan on mini. */
+  source?: ExpenseSource;
+  /** Machine-written rows only. Stable fingerprint used to refuse the same purchase twice. */
+  externalId?: string;
+  /** Day the purchase happened (Asia/Taipei). createdAt is only when the row was written. */
+  occurredOn?: string;
+  merchant?: string;
+  /** Last four digits of the card. Never the full number. */
+  cardLast4?: string;
 }
+
+export type ExpenseSource = "auto:line" | "auto:mail";
+export const EXPENSE_SOURCES = ["auto:line", "auto:mail"] as const;
 
 export interface Finding {
   title: string;
@@ -588,7 +600,68 @@ function parseExpense(input: unknown, field: string): Expense {
   const note = optText(input, "note", `${field}.note`, 500);
   if (dorisNote) row.dorisNote = dorisNote;
   if (note) row.note = note;
+  // Fields written by the machine door. Older rows have none of them and still parse.
+  if ("source" in input && input.source != null && input.source !== "") {
+    row.source = oneOf(input.source, `${field}.source`, EXPENSE_SOURCES);
+  }
+  if ("externalId" in input && input.externalId != null && input.externalId !== "") {
+    row.externalId = externalIdOf(input.externalId, `${field}.externalId`);
+  }
+  const occurredOn = optDate(input, "occurredOn", `${field}.occurredOn`);
+  const merchant = optText(input, "merchant", `${field}.merchant`, 80);
+  if (occurredOn) row.occurredOn = occurredOn;
+  if (merchant) row.merchant = merchant;
+  if ("cardLast4" in input && input.cardLast4 != null && input.cardLast4 !== "") {
+    row.cardLast4 = last4Of(input.cardLast4, `${field}.cardLast4`);
+  }
   return row;
+}
+
+function externalIdOf(value: unknown, field: string): string {
+  if (typeof value !== "string" || !/^[A-Za-z0-9:_-]{8,120}$/.test(value)) bad(field);
+  return value;
+}
+
+function last4Of(value: unknown, field: string): string {
+  if (typeof value !== "string" || !/^\d{4}$/.test(value)) bad(field);
+  return value;
+}
+
+export interface IngestDraft {
+  title: string;
+  amount: number;
+  category: ExpenseCategory;
+  paymentMethod: PaymentMethod;
+  occurredOn: string;
+  source: ExpenseSource;
+  externalId: string;
+  merchant?: string;
+  cardLast4?: string;
+  note?: string;
+}
+
+/** Body of POST /api/money/ingest. Every machine row is recorded; there is no "planned" here. */
+export function parseIngest(input: unknown): IngestDraft {
+  if (!isRecord(input)) bad("ingest");
+  const amount = money(input.amount, "amount");
+  if (amount <= 0) bad("amount");
+  const draft: IngestDraft = {
+    title: text(input.title, "title", 80),
+    amount,
+    category: oneOf(input.category, "category", CATEGORIES),
+    paymentMethod: oneOf(input.paymentMethod, "paymentMethod", METHODS),
+    occurredOn: dateOf(input.occurredOn, "occurredOn"),
+    source: oneOf(input.source, "source", EXPENSE_SOURCES),
+    externalId: externalIdOf(input.externalId, "externalId"),
+  };
+  const merchant = optText(input, "merchant", "merchant", 80);
+  const note = optText(input, "note", "note", 500);
+  if (merchant) draft.merchant = merchant;
+  if (note) draft.note = note;
+  if ("cardLast4" in input && input.cardLast4 != null && input.cardLast4 !== "") {
+    draft.cardLast4 = last4Of(input.cardLast4, "cardLast4");
+  }
+  return draft;
 }
 
 export interface NewExpenseDraft {

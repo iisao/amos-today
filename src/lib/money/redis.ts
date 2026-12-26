@@ -21,6 +21,12 @@ export function preImportKey(date = new Date()): string {
   return `amos:money:preimport:${date.toISOString()}`;
 }
 
+/** Copy of the document as it was before the first machine write of a Taipei day. Set once per day. */
+export function preIngestKeyFor(day: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error("bad pre-ingest day");
+  return `amos:money:preingest:${day}`;
+}
+
 /** The stored document changed since the caller last read it. */
 export class MoneyConflict extends Error {
   constructor() {
@@ -172,12 +178,34 @@ export async function readState(): Promise<MoneyState | null> {
  */
 export async function commitState(state: MoneyState, expectedStamp?: string): Promise<MoneyState> {
   const kv = requireKv();
-  const previous = stampOf(await kv.get(STATE_KEY));
-  if (expectedStamp !== undefined && expectedStamp !== previous) throw new MoneyConflict();
-  const next: MoneyState = { ...state, updatedAt: nextStamp(previous) };
-  await kv.set(STATE_KEY, next);
-  await kv.set(snapshotKey(), next);
-  return next;
+  // Check-then-write is not atomic on its own: two saves could both read the same version and
+  // the later one would erase the earlier. A short lock makes the check and the write one step.
+  // Whoever finds the lock taken gets the same conflict as a stale version and tries again.
+  if (!(await takeLock(kv))) throw new MoneyConflict();
+  try {
+    const previous = stampOf(await kv.get(STATE_KEY));
+    if (expectedStamp !== undefined && expectedStamp !== previous) throw new MoneyConflict();
+    const next: MoneyState = { ...state, updatedAt: nextStamp(previous) };
+    await kv.set(STATE_KEY, next);
+    await kv.set(snapshotKey(), next);
+    return next;
+  } finally {
+    await kv.del(LOCK_KEY);
+  }
+}
+
+const LOCK_KEY = "amos:money:savelock";
+const LOCK_SEC = 10;
+
+async function takeLock(kv: Kv): Promise<boolean> {
+  const count = await kv.incr(LOCK_KEY);
+  if (count === 1) {
+    await kv.expire(LOCK_KEY, LOCK_SEC);
+    return true;
+  }
+  // A holder that crashed before setting the expiry would otherwise block every save forever.
+  if ((await kv.ttl(LOCK_KEY)) < 0) await kv.expire(LOCK_KEY, LOCK_SEC);
+  return false;
 }
 
 /**
@@ -192,4 +220,17 @@ export async function importState(state: MoneyState): Promise<MoneyState> {
   await kv.set(STATE_KEY, next);
   await kv.set(snapshotKey(), next);
   return next;
+}
+
+/**
+ * Before the machine door writes for the first time on a Taipei day, keep a copy of the
+ * document as it stood. Later writes that day leave the copy alone, so the day can be undone.
+ */
+export async function ensurePreIngestCopy(date = new Date()): Promise<string> {
+  const kv = requireKv();
+  const key = preIngestKeyFor(taipeiDate(date));
+  if ((await kv.get(key)) != null) return key;
+  const current = await kv.get(STATE_KEY);
+  if (current != null) await kv.set(key, current);
+  return key;
 }
